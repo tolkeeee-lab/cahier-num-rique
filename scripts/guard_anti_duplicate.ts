@@ -310,6 +310,23 @@ assert(
   'Régression critique : installAuthenticatedApiFetch absent de ErrorDiagnosticsProvider.tsx'
 )
 
+// 9.7 Anti-résurrection de ventes supprimées du cloud & anti-double-saisie
+const hasZombieResurrectionBug = /if\s*\(\s*!supabaseIds\.has\(s\.id\)\s*\)\s*return\s+true/.test(journalHookContent)
+assert(
+  !hasZombieResurrectionBug,
+  'Fusion Cloud/Local saine dans useJournalData.ts (zéro résurrection de ventes supprimées)',
+  'Régression critique : useJournalData.ts ressuscite les ventes is_synced:true absentes du cloud'
+)
+
+const saleCreationContent = fs.existsSync('hooks/useSaleCreation.ts')
+  ? fs.readFileSync('hooks/useSaleCreation.ts', 'utf8')
+  : ''
+assert(
+  saleCreationContent.includes('isDuplicateRapidSubmit'),
+  'Verrou synchrone anti-double-clic présent dans hooks/useSaleCreation.ts',
+  'Verrou anti-double-clic manquant dans hooks/useSaleCreation.ts'
+)
+
 console.log('\n============================================================')
 console.log(`RÉSULTAT : ${passes} réussi(s), ${failures} échec(s)`)
 console.log('============================================================')

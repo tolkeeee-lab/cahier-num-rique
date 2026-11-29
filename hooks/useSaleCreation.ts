@@ -11,7 +11,7 @@
  * - Pas de logique UI — expose uniquement des données et des handlers
  */
 
-import { useState, FormEvent, Dispatch, SetStateAction } from 'react'
+import { useState, useRef, FormEvent, Dispatch, SetStateAction } from 'react'
 import { getTodayDateString } from '@/lib/dateUtils'
 import {
   generateOfflineId,
@@ -63,6 +63,8 @@ export function useSaleCreation({
   const [input, setInput] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [postItWarning, setPostItWarning] = useState<string | null>(null)
+  const submittingRef = useRef(false)
+  const lastSubmittedRef = useRef<{ text: string; pen: string; at: number } | null>(null)
 
   // ── Construit et sauvegarde localement une vente à partir du texte libre ──
   const buildLocalSale = (text: string, penOverride?: string): OfflineSale => {
@@ -236,15 +238,18 @@ export function useSaleCreation({
           if (savedToCloud) {
             markAsSynced(shopId, sale.id)
             broadcastInstantSync(shopId, 'sales', sale, extraShopIds)
+          } else if (typeof window !== 'undefined') {
+            // Relais vers useOfflineSync uniquement si la sauvegarde directe a échoué (évite le double POST concurrent)
+            window.dispatchEvent(new CustomEvent('cahier_local_sale_created', { detail: { saleId: sale.id } }))
           }
         } catch {
-          // Sync en tâche de fond : useOfflineSync prendra le relais en cas de coupure réseau
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cahier_local_sale_created', { detail: { saleId: sale.id } }))
+          }
         }
       })()
-    }
-
-    // 4. Notifier le sous-système de synchronisation (useOfflineSync) qu'une nouvelle vente locale est prête
-    if (typeof window !== 'undefined') {
+    } else if (typeof window !== 'undefined') {
+      // Mode hors-ligne : notifier useOfflineSync pour mise en file d'attente
       window.dispatchEvent(new CustomEvent('cahier_local_sale_created', { detail: { saleId: sale.id } }))
     }
 
@@ -278,15 +283,36 @@ export function useSaleCreation({
     return sale
   }
 
+  // Garde-fou synchrone anti-double-clic / double-Entrée (1,5 s sur texte + stylo identiques)
+  const isDuplicateRapidSubmit = (rawText: string, pen: string): boolean => {
+    const normalized = rawText.trim().toLowerCase()
+    const now = Date.now()
+    if (submittingRef.current) return true
+    if (
+      lastSubmittedRef.current &&
+      lastSubmittedRef.current.text === normalized &&
+      lastSubmittedRef.current.pen === pen &&
+      now - lastSubmittedRef.current.at < 1500
+    ) {
+      return true
+    }
+    return false
+  }
+
   // ── submitText : pour le pipeline et les modales d'interception ──
   const submitText = async (text: string, penOverride?: string): Promise<void> => {
-    if (!text.trim() || isSubmitting) return
+    const trimmed = text.trim()
+    const activePen = penOverride || selectedPen
+    if (!trimmed || isSubmitting || isDuplicateRapidSubmit(trimmed, activePen)) return
+    submittingRef.current = true
+    lastSubmittedRef.current = { text: trimmed.toLowerCase(), pen: activePen, at: Date.now() }
     setIsSubmitting(true)
     try {
-      const localSale = buildLocalSale(text, penOverride)
+      const localSale = buildLocalSale(trimmed, penOverride)
       onSaleCreated()
       if (onAfterSale && localSale.total > 0) onAfterSale(localSale)
     } finally {
+      submittingRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -295,8 +321,10 @@ export function useSaleCreation({
   const handleCreateSale = async (e: FormEvent) => {
     e.preventDefault()
     const text = input.trim()
-    if (!text || isSubmitting) return
+    if (!text || isSubmitting || isDuplicateRapidSubmit(text, selectedPen)) return
 
+    submittingRef.current = true
+    lastSubmittedRef.current = { text: text.toLowerCase(), pen: selectedPen, at: Date.now() }
     setIsSubmitting(true)
     try {
       // 1. Sauvegarder localement IMMÉDIATEMENT — affichage instantané (0 ms)
@@ -311,6 +339,7 @@ export function useSaleCreation({
         onAfterSale(localSale)
       }
     } finally {
+      submittingRef.current = false
       setIsSubmitting(false)
     }
   }

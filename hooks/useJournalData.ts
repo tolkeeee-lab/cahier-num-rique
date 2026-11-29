@@ -307,15 +307,15 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
             is_synced: true,
           }))
 
-          // Fusion ultra-sécurisée :
-          const supabaseIds = new Set(mappedSales.map(s => s.id))
+          // Fusion autoritaire Cloud + Ventes locales en attente :
+          // Ne conserver en local que les ventes VRAIMENT non synchronisées (is_synced === false).
+          // Une vente déjà marquée is_synced: true absente de Supabase a été supprimée/purgée sur le cloud :
+          // ne jamais la ressusciter, pour que PC et téléphone affichent exactement les mêmes chiffres.
           const currentLocalSales = getOfflineSales(shopId)
 
           const offlineNotYetInCloud = currentLocalSales.filter(s => {
             if (!s.id) return false
-            if (!supabaseIds.has(s.id)) return true
-            if (s.is_synced === false) return true
-            return false
+            return s.is_synced === false
           })
 
           const rawCombined = [...mappedSales, ...offlineNotYetInCloud]
