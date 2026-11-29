@@ -122,7 +122,7 @@ export async function requireShopAccess(
     shop = ownerResult.data
   }
 
-  // 5. Si l'utilisateur est un employé, résoudre vers la boutique de son assignation
+  // 5. Si l'utilisateur est un employé, résoudre vers la boutique de son assignation (UUID ou legacy shop_code)
   if (!shop && user.email) {
     const empResult = await client
       .from('employees')
@@ -131,13 +131,55 @@ export async function requireShopAccess(
       .limit(1)
       .maybeSingle()
 
-    if (empResult.data?.shop_id && UUID_REGEX.test(empResult.data.shop_id)) {
-      const empShopRes = await client
-        .from('shops')
-        .select('id, shop_code, owner_id, name')
-        .eq('id', empResult.data.shop_id)
-        .maybeSingle()
-      shop = empShopRes.data
+    const empShopId = empResult.data?.shop_id?.trim()
+    if (empShopId) {
+      if (UUID_REGEX.test(empShopId)) {
+        const empShopRes = await client
+          .from('shops')
+          .select('id, shop_code, owner_id, name')
+          .eq('id', empShopId)
+          .maybeSingle()
+        shop = empShopRes.data
+      } else {
+        const empShopRes = await client
+          .from('shops')
+          .select('id, shop_code, owner_id, name')
+          .ilike('shop_code', empShopId)
+          .limit(1)
+          .maybeSingle()
+        shop = empShopRes.data
+      }
+    }
+  }
+
+  // 6. Auto-provisionnement sécurisé pour un propriétaire authentifié dont la ligne shops manque encore
+  const userRole = String(user.user_metadata?.role || 'owner').toLowerCase()
+  if (!shop && user.id && userRole !== 'employee') {
+    const metaShopCode = typeof user.user_metadata?.shop_id === 'string' && user.user_metadata.shop_id.trim()
+      ? user.user_metadata.shop_id.trim()
+      : (!UUID_REGEX.test(shopId) && /^(SHOP|BTQ)-/i.test(shopId) ? shopId : `BTQ-${user.id.slice(0, 6).toUpperCase()}`)
+    const metaShopName =
+      (typeof user.user_metadata?.shop_name === 'string' && user.user_metadata.shop_name.trim()) ||
+      (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+      'Ma Boutique'
+
+    const { data: createdShop } = await client
+      .from('shops')
+      .upsert(
+        {
+          id: user.id,
+          owner_id: user.id,
+          name: metaShopName,
+          shop_code: metaShopCode,
+          activity: String(user.user_metadata?.shop_activity || 'boutique'),
+        },
+        { onConflict: 'id' }
+      )
+      .select('id, shop_code, owner_id, name')
+      .maybeSingle()
+
+    if (createdShop) {
+      shop = createdShop
     }
   }
 
@@ -156,11 +198,14 @@ export async function requireShopAccess(
     }
   }
 
+  const allowedShopKeys = [shop.id, ...(shop.shop_code ? [shop.shop_code] : [])]
+
   const employeeById = await client
     .from('employees')
     .select('id, email, role, shop_id')
-    .eq('shop_id', shop.id)
-    .eq('id', user.id)
+    .in('shop_id', allowedShopKeys)
+    .or(`id.eq.${user.id},user_id.eq.${user.id}`)
+    .limit(1)
     .maybeSingle()
 
   if (employeeById.error) throw employeeById.error
@@ -171,8 +216,9 @@ export async function requireShopAccess(
     const employeeByEmail = await client
       .from('employees')
       .select('id, email, role, shop_id')
-      .eq('shop_id', shop.id)
+      .in('shop_id', allowedShopKeys)
       .eq('email', user.email.toLowerCase())
+      .limit(1)
       .maybeSingle()
 
     if (employeeByEmail.error) throw employeeByEmail.error
