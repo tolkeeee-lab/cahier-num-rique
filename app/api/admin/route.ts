@@ -37,6 +37,42 @@ export async function GET(request: NextRequest) {
     }
 
     if (isSupabaseConfigured()) {
+      // 0. Mode inspection d'une boutique spécifique (strictement réservé au super-admin vérifié ci-dessus)
+      const inspectShopId = request.nextUrl.searchParams.get('inspectShopId')?.trim()
+      if (inspectShopId) {
+        const { data: inspectedSales, error: inspectErr } = await supabase
+          .from('sales')
+          .select(`
+            id, shop_id, date, time, client_name, total_amount, paid_amount, debt_amount,
+            status, type, pen_color, notes, category, created_at,
+            sold_articles(product_name, quantity, unit_price, category)
+          `)
+          .eq('shop_id', inspectShopId)
+          .order('created_at', { ascending: false })
+
+        if (inspectErr) throw inspectErr
+        const formatted = (inspectedSales || []).map((s: any) => ({
+          id: s.id,
+          date: s.date,
+          time: s.time,
+          client: s.client_name || 'Client anonyme',
+          total: Number(s.total_amount) || 0,
+          paid: Number(s.paid_amount) || 0,
+          debt: Number(s.debt_amount) || 0,
+          status: s.status || 'paid',
+          type: s.type || 'sale',
+          pen_color: s.pen_color || 'blue',
+          notes: s.notes || '',
+          category: s.category,
+          articles: (s.sold_articles || []).map((a: any) => ({
+            name: a.product_name,
+            quantity: Number(a.quantity) || 1,
+            unit_price: Number(a.unit_price) || 0,
+          })),
+        }))
+        return NextResponse.json({ sales: formatted })
+      }
+
       let users: any[] = []
 
       // 1. a) Récupérer les comptes authentifiés via l'API Admin de Supabase
@@ -46,12 +82,13 @@ export async function GET(request: NextRequest) {
           authData.users.forEach(u => {
             const userMeta = u.user_metadata || {}
             const email = u.email || ''
-            const shopId = userMeta.shop_id || u.app_metadata?.shop_id || (email ? `SHOP-${email.split('@')[0].toUpperCase()}` : 'default-shop')
-            const name = userMeta.full_name || userMeta.name || (email ? email.split('@')[0] : 'Propriétaire')
+            const shopId = userMeta.shop_id || u.app_metadata?.shop_id || u.id
+            const name = userMeta.shop_name || userMeta.full_name || userMeta.name || (email ? email.split('@')[0] : 'Propriétaire')
             const role = userMeta.role || 'owner'
 
             users.push({
               id: u.id,
+              user_id: u.id,
               shop_id: shopId,
               email: email,
               name: name,
@@ -191,13 +228,19 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
     sync_status: 'active' | 'idle' | 'warning'
   }> = {}
 
-  // 0. Pré-charger toutes les boutiques officielles de public.shops
+  // 0. Pré-charger toutes les boutiques officielles de public.shops + mapper owner_id -> email
+  const userEmailById = new Map<string, string>()
+  for (const u of users) {
+    if (u.id && u.email) userEmailById.set(u.id, u.email)
+    if (u.user_id && u.email) userEmailById.set(u.user_id, u.email)
+  }
+
   for (const sr of shopsRows) {
     if (!sr?.id) continue
     shopMap[sr.id] = {
       shop_id: sr.id,
       name: sr.name || formatShopName(sr.id),
-      owner_email: '',
+      owner_email: (sr.owner_id && userEmailById.get(sr.owner_id)) || '',
       transactions_count: 0,
       products_count: 0,
       total_sales: 0,

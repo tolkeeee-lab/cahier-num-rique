@@ -123,11 +123,20 @@ export default function SuperAdminPage() {
   const handleInspectShop = async (shopId: string, shopName: string) => {
     setSelectedShopId(shopId)
     setSelectedShopName(shopName)
+    setJournalSales([])
     setLoadingJournal(true)
     try {
-      const res = await fetch(`/api/sales?date=all`, {
-        headers: { 'x-shop-id': shopId },
-      })
+      const headers: Record<string, string> = {}
+      if (isSupabaseClientConfigured()) {
+        const { data: { session } } = await supabaseClient.auth.getSession()
+        if (session?.access_token) {
+          headers['Authorization'] = `Bearer ${session.access_token}`
+        }
+      }
+      if (adminEmail) {
+        headers['x-admin-email'] = adminEmail
+      }
+      const res = await fetch(`/api/admin?inspectShopId=${encodeURIComponent(shopId)}`, { headers })
       if (res.ok) {
         const data = await res.json()
         setJournalSales(data.sales || [])
