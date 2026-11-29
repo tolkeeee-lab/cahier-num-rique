@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { Store, Lock, LogOut, RefreshCw } from 'lucide-react'
+import Link from 'next/link'
+import { Store, Lock, LogOut, RefreshCw, ArrowLeft } from 'lucide-react'
 import { AdminStatsCards } from '@/components/admin/AdminStatsCards'
 import { AdminShopsTable } from '@/components/admin/AdminShopsTable'
 import { AdminSubscriptionModal } from '@/components/admin/AdminSubscriptionModal'
@@ -188,6 +189,13 @@ export default function SuperAdminPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/journal"
+              className="px-3 py-2 rounded-xl bg-[#faf5e8] border border-[#e2d6be] text-stone-700 hover:text-stone-900 text-xs font-medium inline-flex items-center gap-1.5 transition-colors active:scale-[0.97]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Mon cahier</span>
+            </Link>
             <button
               onClick={() => loadAdminData()}
               className="p-2 rounded-xl bg-[#faf5e8] border border-[#e2d6be] text-stone-600 hover:text-stone-900 transition-colors cursor-pointer active:scale-[0.97]"

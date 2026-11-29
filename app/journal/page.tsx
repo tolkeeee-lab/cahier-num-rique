@@ -993,6 +993,20 @@ export default function JournalPage() {
             )}
             {activeTab === 'settings' && (
               <div className="flex-1 min-h-0 overflow-y-auto">
+                {['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com'].includes((mappedUser?.email || '').toLowerCase().trim()) && (
+                  <div className="mb-3 p-3.5 rounded-2xl bg-[#faf5e8] border border-[#e2d6be] flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-stone-900">Espace Administration réseau</p>
+                      <p className="text-[11px] text-stone-600">Suivez la synchronisation et les ventes de toutes vos boutiques clientes à distance.</p>
+                    </div>
+                    <a
+                      href="/admin"
+                      className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex-shrink-0 transition-[background-color,transform] duration-150 active:scale-[0.97]"
+                    >
+                      Ouvrir Admin
+                    </a>
+                  </div>
+                )}
                 <SettingsManager
                   shopId={shopManager.shopId}
                   shopName={shopManager.shopName}
