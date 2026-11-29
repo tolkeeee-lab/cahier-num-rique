@@ -327,7 +327,7 @@ export function CashClosingModal({
         </div>
 
         {activeTab === 'closing' ? (
-          <div className="p-5 space-y-4 text-xs font-mono overflow-y-auto">
+          <div className="p-5 space-y-4 text-xs font-mono overflow-y-auto flex-1 min-h-0">
             
             {/* Saisie Fond d'Ouverture */}
             <div className="bg-white p-3 border border-amber-200/80 rounded-2xl space-y-1.5 shadow-2xs">

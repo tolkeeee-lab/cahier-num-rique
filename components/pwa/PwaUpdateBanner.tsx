@@ -69,9 +69,11 @@ export function PwaUpdateBanner() {
     if (typeof window === 'undefined') return
 
     const hasSW = 'serviceWorker' in navigator
+    // Ne recharger sur controllerchange QUE si un ancien SW contrôlait déjà la page (jamais lors de la 1re installation)
+    const hadControllerAtMount = hasSW && Boolean(navigator.serviceWorker.controller)
 
     const handleControllerChange = () => {
-      if (refreshingRef.current) return
+      if (!hadControllerAtMount || refreshingRef.current) return
       refreshingRef.current = true
       window.location.reload()
     }
