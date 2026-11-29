@@ -165,7 +165,12 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
 
   const salesByDate = useMemo(() => {
     const map = new Map<string, SaleItem[]>()
+    const seenIds = new Set<string>()
     for (const sale of filteredSales) {
+      if (sale.id) {
+        if (seenIds.has(sale.id)) continue
+        seenIds.add(sale.id)
+      }
       const d = sale.date || currentDateStr || 'Aujourd\'hui'
       if (!map.has(d)) {
         map.set(d, [])

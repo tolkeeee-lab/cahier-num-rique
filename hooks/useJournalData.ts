@@ -517,9 +517,18 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
           } catch {}
 
           setAllSales(prev => {
-            if (prev.some(s => s.id === newSale.id)) return prev
-            const next = [newSale, ...prev]
-            const reconciled = reconcileDebts(next)
+            const existsIdx = prev.findIndex(s => s.id === newSale.id)
+            const next = existsIdx >= 0
+              ? prev.map((s, idx) => (idx === existsIdx ? newSale : s))
+              : [newSale, ...prev]
+            const seen = new Set<string>()
+            const deduped = next.filter(s => {
+              if (!s.id) return true
+              if (seen.has(s.id)) return false
+              seen.add(s.id)
+              return true
+            })
+            const reconciled = reconcileDebts(deduped)
             const todays = reconciled.filter(s => s.date === today)
             setSales(todays)
             calculateSummary(reconciled, todays)
