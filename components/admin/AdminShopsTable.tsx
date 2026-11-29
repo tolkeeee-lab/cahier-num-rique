@@ -9,10 +9,27 @@ interface AdminShop {
   name: string
   owner_email: string
   transactions_count: number
+  products_count?: number
   total_sales: number
   cash_balance: number
   employees_count: number
   created_at: string
+  last_sale_at?: string | null
+  has_shop_record?: boolean
+  sync_status?: 'active' | 'idle' | 'warning'
+}
+
+function formatRelativeSync(isoDate?: string | null): string {
+  if (!isoDate) return 'Aucune vente reçue'
+  const diffMs = Date.now() - new Date(isoDate).getTime()
+  if (isNaN(diffMs) || diffMs < 0) return "À l'instant"
+  const mins = Math.floor(diffMs / 60_000)
+  if (mins < 2) return "À l'instant"
+  if (mins < 60) return `Il y a ${mins} min`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `Il y a ${hours} h`
+  const days = Math.floor(hours / 24)
+  return `Il y a ${days} j`
 }
 
 interface AdminShopsTableProps {
@@ -69,6 +86,7 @@ export const AdminShopsTable: React.FC<AdminShopsTableProps> = ({
             <thead>
               <tr className="bg-[#f5efe0] border-b border-[#e2d6be] text-xs font-medium text-stone-600">
                 <th className="px-4 py-3">Boutique / Gérant</th>
+                <th className="px-4 py-3">Sync cloud</th>
                 <th className="px-4 py-3 text-center">Transactions</th>
                 <th className="px-4 py-3 text-right">Ventes cumulées</th>
                 <th className="px-4 py-3 text-right">Tiroir caisse</th>
@@ -77,11 +95,31 @@ export const AdminShopsTable: React.FC<AdminShopsTableProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e2d6be]/60 text-xs">
-              {filteredShops.map((shop) => (
+              {filteredShops.map((shop) => {
+                const status = shop.sync_status || (shop.transactions_count > 0 ? 'active' : 'idle')
+                const statusUi = status === 'warning'
+                  ? { label: 'Fiche à vérifier', dot: 'bg-rose-600', pill: 'bg-rose-50 text-rose-800 border-rose-200' }
+                  : status === 'active'
+                    ? { label: 'Synchronisé', dot: 'bg-emerald-600', pill: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
+                    : { label: 'En attente', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-800 border-amber-200' }
+
+                return (
                 <tr key={shop.shop_id} className="hover:bg-white/60 transition-colors">
                   <td className="px-4 py-3">
                     <p className="font-semibold text-stone-900 text-sm">{shop.name}</p>
                     <p className="text-[11px] text-stone-500">{shop.owner_email || 'Boutique sans e-mail'}</p>
+                  </td>
+
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col gap-1 items-start">
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${statusUi.pill}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${statusUi.dot}`} />
+                        <span>{statusUi.label}</span>
+                      </span>
+                      <span className="text-[11px] text-stone-500 font-mono tabular-nums">
+                        {formatRelativeSync(shop.last_sale_at)} · {shop.products_count ?? 0} art.
+                      </span>
+                    </div>
                   </td>
 
                   <td className="px-4 py-3 text-center text-stone-700">
@@ -115,7 +153,8 @@ export const AdminShopsTable: React.FC<AdminShopsTableProps> = ({
                     </button>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

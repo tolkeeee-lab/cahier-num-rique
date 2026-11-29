@@ -82,31 +82,35 @@ export async function GET(request: NextRequest) {
         console.warn('Avertissement table employees:', err)
       }
 
-      // 2. Récupérer toutes les transactions pour agrégations
-      const { data: sales, error: salesError } = await supabase
-        .from('sales')
-        .select(`
-          id,
-          shop_id,
-          date,
-          time,
-          client_name,
-          total_amount,
-          paid_amount,
-          debt_amount,
-          status,
-          type,
-          pen_color,
-          notes,
-          category,
-          created_at,
-          sold_articles(
-            product_name,
-            quantity,
-            unit_price,
-            category
-          )
-        `)
+      // 2. Récupérer les boutiques canoniques, produits et transactions pour agrégations & santé sync
+      const [{ data: shopsRows }, { data: productsRows }, { data: sales, error: salesError }] = await Promise.all([
+        supabase.from('shops').select('id, name, shop_code, owner_id, created_at'),
+        supabase.from('products').select('id, shop_id'),
+        supabase
+          .from('sales')
+          .select(`
+            id,
+            shop_id,
+            date,
+            time,
+            client_name,
+            total_amount,
+            paid_amount,
+            debt_amount,
+            status,
+            type,
+            pen_color,
+            notes,
+            category,
+            created_at,
+            sold_articles(
+              product_name,
+              quantity,
+              unit_price,
+              category
+            )
+          `),
+      ])
 
       if (salesError) throw salesError
 
@@ -123,7 +127,7 @@ export async function GET(request: NextRequest) {
         }))
       }
 
-      const stats = buildAdminStats(users, sales || [])
+      const stats = buildAdminStats(users, sales || [], shopsRows || [], productsRows || [])
       return NextResponse.json(stats)
     }
 
@@ -156,57 +160,118 @@ function formatShopName(sid: string, ownerName?: string): string {
 }
 
 // Fonction d'agrégation d'indicateurs
-function buildAdminStats(users: any[], sales: any[]) {
+function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], productsRows: any[] = []) {
+  // Table d'alias shop_code -> canonical UUID pour éviter tout doublon dans /admin
+  const codeToCanonicalId = new Map<string, string>()
+  const canonicalShops = new Map<string, { id: string; name: string; shop_code?: string | null; created_at?: string }>()
+  for (const sr of shopsRows) {
+    if (!sr?.id) continue
+    canonicalShops.set(sr.id, sr)
+    if (sr.shop_code) {
+      codeToCanonicalId.set(String(sr.shop_code).trim().toLowerCase(), sr.id)
+    }
+  }
+  const resolveCanonicalShopId = (rawId?: string): string => {
+    const val = String(rawId || 'default-shop').trim()
+    return codeToCanonicalId.get(val.toLowerCase()) || val
+  }
+
   const shopMap: Record<string, {
     shop_id: string
     name: string
     owner_email: string
     transactions_count: number
+    products_count: number
     total_sales: number
     cash_balance: number
     employees_count: number
     created_at: string
+    last_sale_at: string | null
+    has_shop_record: boolean
+    sync_status: 'active' | 'idle' | 'warning'
   }> = {}
+
+  // 0. Pré-charger toutes les boutiques officielles de public.shops
+  for (const sr of shopsRows) {
+    if (!sr?.id) continue
+    shopMap[sr.id] = {
+      shop_id: sr.id,
+      name: sr.name || formatShopName(sr.id),
+      owner_email: '',
+      transactions_count: 0,
+      products_count: 0,
+      total_sales: 0,
+      cash_balance: 0,
+      employees_count: 0,
+      created_at: sr.created_at || new Date().toISOString(),
+      last_sale_at: null,
+      has_shop_record: true,
+      sync_status: 'idle',
+    }
+  }
 
   // 1. Identifier les boutiques et leurs propriétaires/employés
   users.forEach(u => {
-    const sid = u.shop_id || 'default-shop'
+    const sid = resolveCanonicalShopId(u.shop_id)
     if (!shopMap[sid]) {
       shopMap[sid] = {
         shop_id: sid,
         name: formatShopName(sid, u.role === 'owner' ? u.name : undefined),
         owner_email: u.role === 'owner' ? u.email : '',
         transactions_count: 0,
+        products_count: 0,
         total_sales: 0,
         cash_balance: 0,
         employees_count: 0,
-        created_at: u.created_at || new Date().toISOString()
+        created_at: u.created_at || new Date().toISOString(),
+        last_sale_at: null,
+        has_shop_record: canonicalShops.has(sid),
+        sync_status: canonicalShops.has(sid) ? 'idle' : 'warning',
       }
     }
     if (u.role === 'owner') {
-      shopMap[sid].name = formatShopName(sid, u.name)
+      if (!canonicalShops.get(sid)?.name) {
+        shopMap[sid].name = formatShopName(sid, u.name)
+      }
       shopMap[sid].owner_email = u.email
     }
     shopMap[sid].employees_count += 1
   })
 
+  // 1.b Compter les produits synchronisés par boutique
+  productsRows.forEach(p => {
+    const sid = resolveCanonicalShopId(p.shop_id)
+    if (shopMap[sid]) {
+      shopMap[sid].products_count += 1
+    }
+  })
+
   // 2. Agréger les écritures financières par boutique
   sales.forEach(sale => {
-    const sid = sale.shop_id || 'default-shop'
+    const sid = resolveCanonicalShopId(sale.shop_id)
     if (!shopMap[sid]) {
       shopMap[sid] = {
         shop_id: sid,
         name: formatShopName(sid),
         owner_email: sid === 'default-shop' ? 'chantal@cahier.com' : `proprio_${sid.toLowerCase().slice(-6)}@cahier.com`,
         transactions_count: 0,
+        products_count: 0,
         total_sales: 0,
         cash_balance: 0,
         employees_count: 1,
-        created_at: sale.created_at || new Date().toISOString()
+        created_at: sale.created_at || new Date().toISOString(),
+        last_sale_at: null,
+        has_shop_record: canonicalShops.has(sid),
+        sync_status: canonicalShops.has(sid) ? 'idle' : 'warning',
       }
     }
 
     const item = shopMap[sid]
+    if (sale.created_at) {
+      if (!item.last_sale_at || new Date(sale.created_at).getTime() > new Date(item.last_sale_at).getTime()) {
+        item.last_sale_at = sale.created_at
+      }
+    }
     if (sale.status !== 'crossed_out') {
       item.transactions_count += 1
       const total = sale.total_amount ?? sale.total ?? 0
@@ -219,6 +284,19 @@ function buildAdminStats(users: any[], sales: any[]) {
 
       // Calcul du solde de caisse réel via le moteur canonique
       item.cash_balance += getItemCashDelta(sale)
+    }
+  })
+
+  // Calcul du voyant de santé sync (actif < 72h, en attente si OK sans vente récente, alerte si fiche shops absente)
+  const nowMs = Date.now()
+  const ACTIVE_WINDOW_MS = 72 * 60 * 60 * 1000
+  Object.values(shopMap).forEach(item => {
+    if (!item.has_shop_record) {
+      item.sync_status = 'warning'
+    } else if (item.last_sale_at && (nowMs - new Date(item.last_sale_at).getTime()) <= ACTIVE_WINDOW_MS) {
+      item.sync_status = 'active'
+    } else {
+      item.sync_status = 'idle'
     }
   })
 
