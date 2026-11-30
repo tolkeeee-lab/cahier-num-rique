@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import {
   X,
-  Sparkles,
+  Calculator,
   Package,
   Coins,
   Check,
@@ -186,65 +186,63 @@ export function RealValueCalculatorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs transition-opacity duration-200"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-950/50 backdrop-blur-xs transition-opacity duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
       <div
-        className="w-full sm:max-w-2xl bg-[#fefcf8] border-t sm:border border-amber-300/80 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col max-h-[94vh] sm:max-h-[90vh] overflow-hidden animate-in fade-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200"
-        style={{
-          boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 20px 40px -10px rgba(0, 0, 0, 0.3)',
-        }}
+        className="w-full sm:max-w-2xl bg-[#f5efe0] border-t sm:border border-[#e2d6be] rounded-t-2xl sm:rounded-2xl shadow-[0_20px_48px_-12px_rgba(28,25,23,0.28)] flex flex-col max-h-[94vh] sm:max-h-[90vh] overflow-hidden animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
       >
-        {/* ── EN-TÊTE FIGMA-GRADE ────────────────────────────────────────────── */}
-        <div className="flex-shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-stone-900/10 bg-[#faf5e8]">
+        {/* En-tête */}
+        <div className="flex-shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#e2d6be] bg-[#faf5e8]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-200/80 border border-amber-300 flex items-center justify-center text-amber-900 shadow-2xs">
-              <Sparkles className="w-4 h-4 text-amber-800" strokeWidth={2} />
+            <div className="w-8 h-8 rounded-xl bg-emerald-700/10 border border-emerald-700/15 flex items-center justify-center text-emerald-800">
+              <Calculator className="w-4 h-4" strokeWidth={1.5} />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-amber-950 font-handwritten tracking-wide flex items-center gap-1.5">
-                <span>Calculateur de Valeur Réelle & Tarification</span>
+              <h3 className="text-sm sm:text-base font-semibold tracking-[-0.015em] text-stone-900">
+                Calculateur de valeur et tarification
               </h3>
-              <p className="text-[10px] text-amber-800 font-medium">
-                {product?.name ? `Pour : ${product.name}` : 'Calculatrice de rentabilité et marges infaillibles'}
+              <p className="text-[11px] text-stone-500">
+                {product?.name ? `Article : ${product.name}` : 'Rentabilité réelle et paliers dégressifs'}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => {
               audioFeedback.playTick()
               onClose()
             }}
-            className="w-8 h-8 rounded-full bg-amber-200/50 hover:bg-amber-200 text-amber-900 flex items-center justify-center transition-colors active:scale-[0.97]"
+            className="w-8 h-8 rounded-lg hover:bg-stone-200/70 text-stone-600 hover:text-stone-900 flex items-center justify-center transition-colors active:scale-[0.97] cursor-pointer"
             title="Fermer"
           >
-            <X className="w-4 h-4" strokeWidth={2} />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* ── CONTENU DÉFILANT ──────────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-          {/* 1. LES 4 CHIFFRES PHYSIQUES DU COMMERÇANT */}
-          <div className="bg-amber-100/40 border border-amber-300/80 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-normal text-amber-950 flex items-center gap-1.5">
-                <Package className="w-3.5 h-3.5 text-amber-800" strokeWidth={2} />
-                <span>Les 4 Chiffres Clés du Marché</span>
+        {/* Contenu défilant */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+          {/* 1. Les 4 chiffres clés */}
+          <div className="bg-[#faf5e8] border border-[#e2d6be] rounded-2xl p-3.5 sm:p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-stone-900 flex items-center gap-1.5">
+                <Package className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.5} />
+                <span>Paramètres du carton</span>
               </span>
-              <span className="text-[10px] font-mono text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded-full font-bold">
-                Arrondis stricts FCFA
+              <span className="text-[11px] font-mono text-stone-500 bg-white border border-stone-200 px-2 py-0.5 rounded-md">
+                Arrondis FCFA
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Case 1 : Prix d'achat carton */}
-              <div className="p-2.5 bg-white border border-amber-200 rounded-xl space-y-1">
-                <label className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide flex items-center justify-between">
-                  <span>1. Prix Achat Carton</span>
-                  <span className="text-amber-800 font-normal">Fournisseur</span>
+              <div className="p-2.5 bg-white border border-stone-200 rounded-xl space-y-1.5">
+                <label className="text-[11px] font-medium text-stone-700 flex items-center justify-between">
+                  <span>1. Prix d&apos;achat carton</span>
+                  <span className="text-stone-400">Fournisseur</span>
                 </label>
                 <div className="relative">
                   <input
@@ -253,20 +251,20 @@ export function RealValueCalculatorModal({
                     step="100"
                     value={cartonCostInput}
                     onChange={(e) => setCartonCostInput(e.target.value)}
-                    placeholder="Ex: 20000"
-                    className="w-full pr-12 pl-3 py-1.5 bg-amber-50/40 border border-amber-300 rounded-lg text-sm font-mono font-semibold text-amber-950 tabular-nums focus:outline-none focus:border-amber-500 shadow-inner"
+                    placeholder="Ex : 20000"
+                    className="w-full pr-12 pl-3 py-1.5 bg-[#faf5e8]/60 border border-[#e2d6be] rounded-lg text-sm font-mono font-semibold text-stone-900 tabular-nums focus:outline-none focus:border-emerald-700"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-gray-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">
                     FCFA
                   </span>
                 </div>
               </div>
 
               {/* Case 2 : Contenance du carton */}
-              <div className="p-2.5 bg-white border border-amber-200 rounded-xl space-y-1">
-                <label className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide flex items-center justify-between">
-                  <span>2. Pièces par Carton</span>
-                  <span className="text-amber-800 font-normal">Contenance</span>
+              <div className="p-2.5 bg-white border border-stone-200 rounded-xl space-y-1.5">
+                <label className="text-[11px] font-medium text-stone-700 flex items-center justify-between">
+                  <span>2. Pièces par carton</span>
+                  <span className="text-stone-400">Contenance</span>
                 </label>
                 <div className="flex gap-1.5 items-center">
                   <input
@@ -274,20 +272,19 @@ export function RealValueCalculatorModal({
                     min="1"
                     value={multiplierInput}
                     onChange={(e) => setMultiplierInput(e.target.value)}
-                    placeholder="Ex: 24, 48, 50"
-                    className="w-20 px-2.5 py-1.5 bg-amber-50/40 border border-amber-300 rounded-lg text-sm font-mono font-semibold text-amber-950 tabular-nums focus:outline-none focus:border-amber-500 shadow-inner text-center"
+                    placeholder="24"
+                    className="w-18 px-2 py-1.5 bg-[#faf5e8]/60 border border-[#e2d6be] rounded-lg text-sm font-mono font-semibold text-stone-900 tabular-nums focus:outline-none focus:border-emerald-700 text-center"
                   />
-                  {/* Raccourcis rapides */}
                   <div className="flex gap-1 flex-1 overflow-x-auto scrollbar-none">
                     {[12, 24, 48, 50, 100].map((num) => (
                       <button
                         key={num}
                         type="button"
                         onClick={() => handleApplyQuickMultiplier(num)}
-                        className={`px-2 py-1.5 rounded-lg text-[10px] font-mono font-semibold border transition-colors active:scale-[0.97] ${
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-mono tabular-nums font-medium border transition-colors active:scale-[0.97] cursor-pointer ${
                           multiplier === num
-                            ? 'bg-amber-900 text-white border-amber-900 shadow-2xs'
-                            : 'bg-amber-50/70 border-amber-200 text-amber-950 hover:bg-amber-100'
+                            ? 'bg-emerald-700 text-white border-emerald-700'
+                            : 'bg-[#faf5e8] border-[#e2d6be] text-stone-700 hover:bg-[#efe6d1]'
                         }`}
                       >
                         {num}
@@ -298,10 +295,10 @@ export function RealValueCalculatorModal({
               </div>
 
               {/* Case 3 : Prix de vente détail */}
-              <div className="p-2.5 bg-white border border-amber-200 rounded-xl space-y-1">
-                <label className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide flex items-center justify-between">
-                  <span>3. Prix Vente Détail (1 pc)</span>
-                  <span className="text-emerald-700 font-normal">Au comptoir</span>
+              <div className="p-2.5 bg-white border border-stone-200 rounded-xl space-y-1.5">
+                <label className="text-[11px] font-medium text-stone-700 flex items-center justify-between">
+                  <span>3. Prix vente détail (1 pc)</span>
+                  <span className="text-emerald-700">Au comptoir</span>
                 </label>
                 <div className="relative">
                   <input
@@ -310,20 +307,20 @@ export function RealValueCalculatorModal({
                     step="25"
                     value={unitSalePriceInput}
                     onChange={(e) => setUnitSalePriceInput(e.target.value)}
-                    placeholder="Ex: 500"
-                    className="w-full pr-12 pl-3 py-1.5 bg-amber-50/40 border border-amber-300 rounded-lg text-sm font-mono font-semibold text-amber-950 tabular-nums focus:outline-none focus:border-amber-500 shadow-inner"
+                    placeholder="Ex : 500"
+                    className="w-full pr-12 pl-3 py-1.5 bg-[#faf5e8]/60 border border-[#e2d6be] rounded-lg text-sm font-mono font-semibold text-stone-900 tabular-nums focus:outline-none focus:border-emerald-700"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-gray-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">
                     FCFA
                   </span>
                 </div>
               </div>
 
               {/* Case 4 : Reste en rayon */}
-              <div className="p-2.5 bg-white border border-amber-200 rounded-xl space-y-1">
-                <label className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide flex items-center justify-between">
-                  <span>4. Reste en Rayon</span>
-                  <span className="text-stone-700 font-normal">Stock actuel</span>
+              <div className="p-2.5 bg-white border border-stone-200 rounded-xl space-y-1.5">
+                <label className="text-[11px] font-medium text-stone-700 flex items-center justify-between">
+                  <span>4. Stock en rayon</span>
+                  <span className="text-stone-400">Disponible</span>
                 </label>
                 <div className="relative">
                   <input
@@ -331,10 +328,10 @@ export function RealValueCalculatorModal({
                     min="0"
                     value={currentStockInput}
                     onChange={(e) => setCurrentStockInput(e.target.value)}
-                    placeholder="Ex: 2 ou 52"
-                    className="w-full pr-14 pl-3 py-1.5 bg-amber-50/40 border border-amber-300 rounded-lg text-sm font-mono font-semibold text-amber-950 tabular-nums focus:outline-none focus:border-amber-500 shadow-inner"
+                    placeholder="Ex : 24"
+                    className="w-full pr-14 pl-3 py-1.5 bg-[#faf5e8]/60 border border-[#e2d6be] rounded-lg text-sm font-mono font-semibold text-stone-900 tabular-nums focus:outline-none focus:border-emerald-700"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-gray-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">
                     pièces
                   </span>
                 </div>
@@ -342,98 +339,82 @@ export function RealValueCalculatorModal({
             </div>
           </div>
 
-          {/* 2. LE TABLEAU DE BORD DE VÉRITÉ IMMÉDIATE */}
+          {/* 2. Indicateurs de rentabilité */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {/* KPI 1 : Coût unitaire net */}
-            <div className="p-3 bg-white border border-amber-200/90 rounded-2xl shadow-2xs space-y-0.5">
-              <div className="text-[10px] font-bold text-gray-500 uppercase tracking-normal">
-                Coût de Revient
-              </div>
-              <div className="text-base font-mono font-semibold text-amber-950 tabular-nums">
+            <div className="p-3 bg-[#faf5e8] border border-[#e2d6be] rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-stone-500">Coût de revient</div>
+              <div className="text-base font-mono font-semibold text-stone-900 tabular-nums">
                 {formatPrice(valuation.unitCost)}
               </div>
-              <div className="text-[9px] font-medium text-amber-800">
-                par pièce
-              </div>
+              <div className="text-[10px] text-stone-500">par pièce</div>
             </div>
 
-            {/* KPI 2 : Marge unitaire */}
-            <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl shadow-2xs space-y-0.5">
-              <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-normal">
-                Marge Nette
-              </div>
+            <div className="p-3 bg-[#faf5e8] border border-[#e2d6be] rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-stone-500">Marge nette</div>
               <div className="text-base font-mono font-semibold text-emerald-700 tabular-nums">
                 +{formatPrice(valuation.unitMargin)}
               </div>
-              <div className="text-[9px] font-bold text-emerald-800 font-mono">
-                {valuation.unitMarginPercent > 0 ? `+${valuation.unitMarginPercent}% de marge` : '0%'}
+              <div className="text-[10px] text-emerald-700 font-mono tabular-nums">
+                {valuation.unitMarginPercent > 0 ? `+${valuation.unitMarginPercent} %` : '0 %'}
               </div>
             </div>
 
-            {/* KPI 3 : Bénéfice par carton */}
-            <div className="p-3 bg-amber-950 text-amber-100 border border-amber-950 rounded-2xl shadow-xs space-y-0.5">
-              <div className="text-[10px] font-bold text-amber-300 uppercase tracking-normal">
-                Bénéfice / Carton
-              </div>
-              <div className="text-base font-mono font-semibold text-white tabular-nums">
+            <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-emerald-900">Bénéfice / carton</div>
+              <div className="text-base font-mono font-semibold text-emerald-800 tabular-nums">
                 +{formatPrice(valuation.cartonNetProfitDetail)}
               </div>
-              <div className="text-[9px] font-bold text-amber-300">
-                si vendu au détail
-              </div>
+              <div className="text-[10px] text-emerald-700">au détail</div>
             </div>
 
-            {/* KPI 4 : Valeur d'achat immobilisée */}
-            <div className="p-3 bg-stone-100 border border-stone-200 rounded-2xl shadow-2xs space-y-0.5">
-              <div className="text-[10px] font-bold text-stone-700 uppercase tracking-normal">
-                Valeur en Rayon
-              </div>
-              <div className="text-base font-mono font-semibold text-stone-700 tabular-nums">
+            <div className="p-3 bg-[#faf5e8] border border-[#e2d6be] rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-stone-500">Valeur en rayon</div>
+              <div className="text-base font-mono font-semibold text-stone-900 tabular-nums">
                 {formatPrice(valuation.immobilizedPurchaseValue)}
               </div>
-              <div className="text-[9px] font-bold text-stone-700 font-mono">
+              <div className="text-[10px] text-stone-500 font-mono tabular-nums">
                 {valuation.fullCartons > 0 ? `${valuation.fullCartons} ctn + ${valuation.loosePieces} pcs` : `${valuation.loosePieces} pcs`}
               </div>
             </div>
           </div>
 
-          {/* Alertes d'incohérence si prix inférieur au coût */}
+          {/* Alerte vente à perte */}
           {unitSalePrice > 0 && unitSalePrice < valuation.unitCost && (
-            <div className="p-3 bg-red-50 border border-red-300 rounded-2xl flex items-center gap-2 text-xs font-bold text-red-700 shadow-2xs">
-              <ShieldAlert className="w-4 h-4 flex-shrink-0 text-red-600" />
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-xs font-medium text-rose-800">
+              <ShieldAlert className="w-4 h-4 flex-shrink-0 text-rose-600" strokeWidth={1.75} />
               <span>
-                Attention : Tu vends à perte ! Ton prix de vente ({formatPrice(unitSalePrice)}) est inférieur au coût d'achat ({formatPrice(valuation.unitCost)}).
+                Vente à perte : votre prix ({formatPrice(unitSalePrice)}) est inférieur au coût d&apos;achat ({formatPrice(valuation.unitCost)}).
               </span>
             </div>
           )}
 
-          {/* 3. GRILLE COMPLÈTE DES 6 PALIERS TACTILES */}
-          <div className="border border-amber-300/80 rounded-2xl overflow-hidden bg-white shadow-2xs">
+          {/* 3. Grille des paliers */}
+          <div className="border border-[#e2d6be] rounded-2xl overflow-hidden bg-[#faf5e8]">
             <button
               type="button"
               onClick={() => {
                 audioFeedback.playTick()
                 setShowTiersAccordion(!showTiersAccordion)
               }}
-              className="w-full flex items-center justify-between p-3.5 bg-[#faf5e8] text-left border-b border-stone-900/10 hover:bg-amber-100/50 transition-colors"
+              className="w-full flex items-center justify-between p-3.5 bg-[#faf5e8] text-left border-b border-[#e2d6be] hover:bg-[#efe6d1]/60 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <Coins className="w-4 h-4 text-amber-800" strokeWidth={2} />
-                <span className="text-xs sm:text-sm font-semibold text-amber-950">
-                  Grille des Paliers Dégressifs Infaillibles (6 Paliers)
+                <Coins className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />
+                <span className="text-xs sm:text-sm font-semibold text-stone-900">
+                  Grille des paliers dégressifs ({activeTiers.length} paliers)
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-amber-900 font-bold">
-                <span>{showTiersAccordion ? 'Masquer' : 'Voir les Paliers'}</span>
-                {showTiersAccordion ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              <div className="flex items-center gap-1.5 text-xs text-stone-600 font-medium">
+                <span>{showTiersAccordion ? 'Masquer' : 'Afficher'}</span>
+                {showTiersAccordion ? <ChevronUp className="w-4 h-4" strokeWidth={1.5} /> : <ChevronDown className="w-4 h-4" strokeWidth={1.5} />}
               </div>
             </button>
 
             {showTiersAccordion && (
-              <div className="p-3.5 space-y-2.5">
+              <div className="p-3.5 space-y-2.5 bg-white">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-[11px] text-stone-500">
-                    Les prix sont calculés automatiquement avec une marge garantie. Vous pouvez ajuster n&apos;importe quel palier :
+                    Saisissez librement votre prix sur chaque palier, ou utilisez le calcul automatique.
                   </p>
                   {Object.keys(customTierPrices).length > 0 && (
                     <button
@@ -455,39 +436,39 @@ export function RealValueCalculatorModal({
                       key={tier.id}
                       className={`flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
                         tier.isLoss
-                          ? 'bg-red-50 border-red-300 text-red-900'
+                          ? 'bg-rose-50 border-rose-200 text-rose-900'
                           : tier.isInconsistent
-                          ? 'bg-amber-50 border-amber-400 text-amber-950'
+                          ? 'bg-amber-50/80 border-amber-300 text-amber-950'
                           : tier.id === 'carton'
-                          ? 'bg-amber-50/80 border-amber-300'
-                          : 'bg-white border-amber-200/80'
+                          ? 'bg-[#faf5e8] border-[#e2d6be]'
+                          : 'bg-white border-stone-200'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center text-[10px] font-bold text-amber-950 font-mono">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-[#f5efe0] border border-[#e2d6be] flex items-center justify-center text-[11px] font-semibold text-stone-800 font-mono tabular-nums">
                           {tier.pieces}
                         </div>
                         <div>
-                          <div className="text-xs font-semibold text-amber-950 flex items-center gap-1.5">
+                          <div className="text-xs font-semibold text-stone-900 flex items-center gap-1.5">
                             <span>{tier.label}</span>
                             {tier.isLoss && (
-                              <span className="px-1.5 py-0.2 bg-red-200 text-red-800 text-[9px] font-bold rounded">
+                              <span className="px-1.5 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-medium rounded">
                                 À perte
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-gray-500 font-mono">
-                            Coût d'achat réel : {formatPrice(tier.realCost)}
+                          <div className="text-[11px] text-stone-500 font-mono tabular-nums">
+                            Coût réel : {formatPrice(tier.realCost)}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between sm:justify-end gap-3">
                         <div className="text-right">
-                          <div className="text-[10px] font-mono font-bold text-emerald-700">
-                            +{formatPrice(tier.netProfit)} ({tier.marginPercent}%)
+                          <div className={`text-[11px] font-mono font-medium tabular-nums ${tier.netProfit < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                            {tier.netProfit >= 0 ? '+' : ''}{formatPrice(tier.netProfit)} ({tier.marginPercent} %)
                           </div>
-                          <div className="text-[9px] text-gray-400 font-mono">
+                          <div className="text-[10px] text-stone-500 font-mono tabular-nums">
                             ~{formatPrice(tier.unitEquivalentPrice)}/pc
                           </div>
                         </div>
@@ -502,9 +483,9 @@ export function RealValueCalculatorModal({
                                 : (tier.suggestedPrice || '')
                             }
                             onChange={(e) => handleTierPriceChange(tier.id, e.target.value)}
-                            className="w-full pl-2 pr-7 py-1 bg-white border border-amber-300 rounded-lg text-xs font-mono font-semibold text-amber-950 tabular-nums focus:outline-none focus:border-amber-500 shadow-inner text-right"
+                            className="w-full pl-2 pr-7 py-1.5 bg-[#faf5e8]/60 border border-[#e2d6be] rounded-lg text-xs font-mono font-semibold text-stone-900 tabular-nums focus:outline-none focus:border-emerald-700 text-right"
                           />
-                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-gray-400">
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-stone-400">
                             F
                           </span>
                         </div>
@@ -517,12 +498,12 @@ export function RealValueCalculatorModal({
           </div>
         </div>
 
-        {/* ── PIED DE PAGE : BOUTONS D'ACTION ──────────────────────────────── */}
-        <div className="flex-shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-t border-amber-200/80 bg-white">
+        {/* Pied de page */}
+        <div className="flex-shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-t border-[#e2d6be] bg-[#faf5e8]">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-amber-100/70 hover:bg-amber-200 text-amber-950 rounded-xl text-xs font-bold transition-colors active:scale-[0.97]"
+            className="px-4 py-2 bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 rounded-xl text-xs font-medium transition-colors active:scale-[0.97] cursor-pointer"
           >
             Annuler
           </button>
@@ -531,13 +512,10 @@ export function RealValueCalculatorModal({
             type="button"
             onClick={handleSave}
             disabled={isSubmitting || unitSalePrice <= 0}
-            className="flex-1 max-w-xs flex items-center justify-center gap-2 px-5 py-2.5 bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] rounded-xl text-xs sm:text-sm font-semibold transition-colors active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{
-              boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.25), 0 4px 12px -2px rgba(180, 83, 9, 0.4)',
-            }}
+            className="flex-1 max-w-xs flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16)]"
           >
-            <Check className="w-4 h-4" strokeWidth={2.5} />
-            <span>Enregistrer la Tarification</span>
+            <Check className="w-4 h-4" strokeWidth={2} />
+            <span>Enregistrer la tarification</span>
           </button>
         </div>
       </div>
