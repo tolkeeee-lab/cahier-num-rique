@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { formatPrice } from '@/lib/penUtils'
+import { computeExactBundleTotal } from '@/lib/sales/offlineSaleParser'
 import { Package, Tag, SlidersHorizontal } from 'lucide-react'
 import { audioFeedback } from '@/lib/audioFeedback'
 
@@ -145,26 +146,35 @@ export const StockSuggestionsBubble: React.FC<StockSuggestionsBubbleProps> = ({
 
               {/* Puces de conditionnement 1-Clic */}
               <div className="flex flex-wrap items-center gap-1.5">
-                {/* 1. Palier Détail (À l'unité) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    audioFeedback.playPenClick()
-                    const total = item.price * qty
-                    onSelectSuggestion(item, {
-                      label: 'Détail',
-                      inputText: `${qty} ${item.name} à ${item.price}`,
-                      price: total,
-                      piecesCount: qty,
-                    })
-                  }}
-                  className="px-2.5 py-1 bg-white hover:bg-amber-100/80 border border-amber-300/80 hover:border-amber-400 text-amber-950 rounded-lg text-xs font-bold transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer flex items-center gap-1 shadow-2xs"
-                >
-                  <span className="text-[10px] text-gray-600 font-sans">{qty > 1 ? `${qty} Détail` : '1 Pièce'}</span>
-                  <span className="font-mono text-[11px] font-semibold text-amber-900 tabular-nums">
-                    {formatPrice(item.price * qty)}
-                  </span>
-                </button>
+                {/* 1. Palier Détail (applique automatiquement la règle exacte des lots si qty >= lot_quantity, zéro division) */}
+                {(() => {
+                  const exactTotal = computeExactBundleTotal(qty, item.price, item.lot_quantity, item.lot_price)
+                  const usedLotPricing = Boolean(hasLot && item.lot_quantity && qty >= item.lot_quantity && exactTotal < item.price * qty)
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioFeedback.playPenClick()
+                        onSelectSuggestion(item, {
+                          label: usedLotPricing ? 'Tarif lot' : 'Détail',
+                          inputText: usedLotPricing
+                            ? `${qty} ${item.name} pour ${exactTotal}`
+                            : `${qty} ${item.name} à ${item.price}`,
+                          price: exactTotal,
+                          piecesCount: qty,
+                        })
+                      }}
+                      className="px-2.5 py-1 bg-white hover:bg-amber-100/80 border border-amber-300/80 hover:border-amber-400 text-amber-950 rounded-lg text-xs font-bold transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer flex items-center gap-1 shadow-2xs"
+                    >
+                      <span className="text-[10px] text-gray-600 font-sans">
+                        {qty > 1 ? `${qty} ${usedLotPricing ? 'pcs (lot)' : 'Détail'}` : '1 Pièce'}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-amber-900 tabular-nums">
+                        {formatPrice(exactTotal)}
+                      </span>
+                    </button>
+                  )
+                })()}
 
                 {/* 2. Palier Quart de Carton (toujours 1 quart réel, jamais multiplié par qty détail) */}
                 {hasPackaging && mult >= 4 && (
@@ -242,17 +252,17 @@ export const StockSuggestionsBubble: React.FC<StockSuggestionsBubbleProps> = ({
                   </button>
                 )}
 
-                {/* 5. Palier Lot Dégressif */}
+                {/* 5. Palier Lot Dégressif (toujours 1 lot réel, jamais multiplié par qty détail) */}
                 {hasLot && item.lot_quantity && item.lot_price && (
                   <button
                     type="button"
                     onClick={() => {
                       audioFeedback.playPenClick()
-                      const total = item.lot_price! * qty
-                      const pieces = item.lot_quantity! * qty
+                      const total = item.lot_price!
+                      const pieces = item.lot_quantity!
                       onSelectSuggestion(item, {
-                        label: `Lot de ${item.lot_quantity}`,
-                        inputText: `${qty > 1 ? `${qty} ` : ''}lot de ${item.lot_quantity} de ${item.name} à ${total}`,
+                        label: `Lot de ${pieces}`,
+                        inputText: `lot de ${pieces} de ${item.name} à ${total}`,
                         price: total,
                         piecesCount: pieces,
                       })
@@ -260,9 +270,9 @@ export const StockSuggestionsBubble: React.FC<StockSuggestionsBubbleProps> = ({
                     className="px-2.5 py-1 bg-amber-100/90 hover:bg-amber-200 border border-amber-300 text-amber-900 rounded-lg text-xs font-bold transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer flex items-center gap-1 shadow-2xs"
                   >
                     <Tag className="w-3 h-3 text-amber-700 flex-shrink-0" />
-                    <span className="text-[10px] font-sans">Lot de {item.lot_quantity * qty}</span>
+                    <span className="text-[10px] font-sans">Lot de {item.lot_quantity}</span>
                     <span className="font-mono text-[11px] font-semibold text-amber-950 tabular-nums">
-                      {formatPrice(item.lot_price * qty)}
+                      {formatPrice(item.lot_price)}
                     </span>
                   </button>
                 )}

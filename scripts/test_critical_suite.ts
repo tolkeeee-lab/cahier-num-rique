@@ -176,6 +176,15 @@ const validAdjust = validatePayload(stockAdjustSchema, { productId: '11111111-11
 assert(!invalidAdjust.success, 'Zod rejette un ajustement de stock avec quantité négative ou ID vide')
 assert(validAdjust.success, 'Zod accepte un ajustement de stock valide')
 
+// ── TEST 8 : Règle exacte des lots sans division ni arrondi (ex: 1 bonbon = 25 F, 3 bonbons = 50 F) ──
+console.log('\n--- 8. TEST RÈGLE EXACTE DES LOTS (BONBON 1=25F, 3=50F) ---')
+const bonbonCatalog = [{ name: 'Bonbon', unit_price: 25, lot_quantity: 3, lot_price: 50 }]
+assert(parseTextLocally('1 bonbon', 'blue', bonbonCatalog).total_facture === 25, '« 1 bonbon » = 25 F exact')
+assert(parseTextLocally('2 bonbon', 'blue', bonbonCatalog).total_facture === 50, '« 2 bonbon » = 50 F exact (2 x 25 F)')
+assert(parseTextLocally('3 bonbon', 'blue', bonbonCatalog).total_facture === 50, '« 3 bonbon » = 50 F exact (1 lot de 3)')
+assert(parseTextLocally('4 bonbon', 'blue', bonbonCatalog).total_facture === 75, '« 4 bonbon » = 75 F exact (1 lot de 3 + 1 pièce)')
+assert(parseTextLocally('6 bonbon', 'blue', bonbonCatalog).total_facture === 100, '« 6 bonbon » = 100 F exact (2 lots de 3)')
+
 // ── BILAN ──
 console.log('\n============================================================')
 console.log(`RÉSULTAT : ${passes} réussi(s), ${failures} échec(s)`)

@@ -1,6 +1,33 @@
 import { normalizeProductName, adjustLotRoundingArtifact } from '@/lib/productUtils'
 import { ParsedSale } from './openAiSaleParser'
 
+/**
+ * Calcule le montant total exact d'une quantité en appliquant la règle réelle des lots
+ * (ex: 1 bonbon = 25 F, 3 bonbons = 50 F => 2 = 50 F, 3 = 50 F, 4 = 75 F, 6 = 100 F).
+ * Zéro division, zéro arrondi artificiel.
+ */
+export function computeExactBundleTotal(
+  qty: number,
+  unitPrice: number,
+  lotQty?: number | null,
+  lotPrice?: number | null
+): number {
+  const safeQty = Math.max(0, Math.floor(qty))
+  const safeUnit = Math.max(0, Number(unitPrice || 0))
+  const safeLotQty = lotQty && lotQty > 1 ? Math.floor(lotQty) : 0
+  const safeLotPrice = lotPrice && lotPrice > 0 ? Number(lotPrice) : 0
+
+  if (safeQty === 0) return 0
+  if (safeLotQty > 1 && safeLotPrice > 0 && safeQty >= safeLotQty) {
+    const fullLots = Math.floor(safeQty / safeLotQty)
+    const remainder = safeQty % safeLotQty
+    const bundleTotal = fullLots * safeLotPrice + remainder * safeUnit
+    const retailTotal = safeQty * safeUnit
+    return retailTotal > 0 ? Math.min(bundleTotal, retailTotal) : bundleTotal
+  }
+  return safeQty * safeUnit
+}
+
 export interface ExtractedPackagingInfo {
   cleanName: string
   packagingType?: 'quarter' | 'half' | 'carton' | 'lot' | 'unit'
@@ -325,6 +352,32 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
         articles.push(art)
         const segmentTotal = isLotSale ? price : (qty * price)
         totalFacture += adjustLotRoundingArtifact(finalQty, finalUnitPrice, segmentTotal)
+        segmentMatched = true
+      }
+    }
+
+    // Saisie rapide sans prix explicite (ex: "3 bonbon", "4 bonbon", "bonbon") -> tarif exact catalogue + règle des lots
+    if (!segmentMatched && catalog && catalog.length > 0) {
+      const noPriceMatch = cleanedText.match(/^(?:(\d+)\s+)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s'-]*)$/i)
+      if (noPriceMatch) {
+        const qty = noPriceMatch[1] ? parseInt(noPriceMatch[1], 10) : 1
+        const rawName = noPriceMatch[2].trim()
+        const packInfo = extractPackagingFromText(rawName)
+        const normName = normalizeProductName(packInfo.cleanName).toLowerCase().trim()
+        const matchedProd = catalog.find(
+          (p) => normalizeProductName(p.name || '').toLowerCase().trim() === normName
+        )
+
+        if (matchedProd && Number(matchedProd.unit_price || 0) > 0) {
+          const uPrice = Number(matchedProd.unit_price || 0)
+          const lQty = Number(matchedProd.lot_quantity || 0)
+          const lPrice = Number(matchedProd.lot_price || 0)
+          const exactTotal = computeExactBundleTotal(qty, uPrice, lQty, lPrice)
+          const art = resolveArticleWithPackaging(rawName, qty, uPrice, catalog)
+          articles.push(art)
+          totalFacture += exactTotal
+          segmentMatched = true
+        }
       }
     }
   }
