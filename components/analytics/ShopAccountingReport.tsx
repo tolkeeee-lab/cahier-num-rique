@@ -15,6 +15,7 @@ import {
 import { getOfflineProducts, OfflineProduct } from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
 import { exportSalesToCSV, exportSalesToPDF, generateWhatsAppPerformanceReport } from '@/lib/exportUtils'
+import { reconcileDebts } from '@/hooks/useJournalData'
 
 interface Sale {
   id: string
@@ -101,17 +102,29 @@ export function ShopAccountingReport({
     let totalSalesCa = 0           // CA Total (Ventes au comptant + Crédits accordés)
     let totalCashReceived = 0      // Argent réel encaissé en caisse
     let totalCustomerDebts = 0     // Dettes clients (crédits dehors)
-    let totalStockPurchases = 0    // Achats de marchandises / Réapprovisionnement (Stylo Vert)
-    let totalGeneralExpenses = 0   // Dépenses générales / Charges (Stylo Rouge)
+    let totalStockPurchases = 0    // Achats de marchandises / Réapprovisionnement (Stylo Vert / Violet)
+    let totalGeneralExpenses = 0   // Dépenses générales / Charges d'exploitation (Stylo Rouge hors règlement fournisseur)
+    let totalSupplierPayments = 0  // Règlements fournisseurs (flux trésorerie, déjà comptés dans l'achat à crédit)
 
     const expenseCategoryMap: Record<string, number> = {}
 
     filteredSales.forEach(s => {
-      // 1. Dépenses d'exploitation & Règlements Fournisseurs
-      if (s.pen_color === 'red' || s.type === 'cash_out' || s.type === 'payment_supplier') {
+      // 0. Règlements Fournisseurs : remboursement d'une dette déjà enregistrée à l'achat (ne pas double-compter en charge)
+      if (s.type === 'payment_supplier') {
+        totalSupplierPayments += (s.paid || s.total || 0)
+        return
+      }
+
+      // 0b. Ajustement manuel de caisse / fond d'ouverture : n'est pas du chiffre d'affaires
+      if (s.type === 'cash_adjustment') {
+        return
+      }
+
+      // 1. Dépenses d'exploitation (loyer, électricité, transport, etc.)
+      if (s.pen_color === 'red' || s.type === 'cash_out') {
         const amt = s.total || s.paid || 0
         totalGeneralExpenses += amt
-        const cat = s.category || (s.type === 'payment_supplier' ? 'Règlements Fournisseurs' : 'Charges diverses')
+        const cat = s.category || 'Charges diverses'
         expenseCategoryMap[cat] = (expenseCategoryMap[cat] || 0) + amt
         return
       }
@@ -171,10 +184,17 @@ export function ShopAccountingReport({
 
     const expectedStockProfit = Math.max(0, totalStockSalesValue - totalStockPurchaseValue)
 
-    // Dettes clients totales non soldées (toute période confondue)
-    const allTimeUnpaidDebts = sales
-      .filter(s => s.status !== 'crossed_out')
-      .reduce((sum, s) => sum + (s.debt || 0), 0)
+    // Dettes clients totales non soldées (toute période confondue, réconciliées FIFO, hors dettes fournisseurs)
+    const reconciledAll = reconcileDebts(sales as any)
+    const allTimeUnpaidDebts = reconciledAll
+      .filter(s =>
+        s.status !== 'crossed_out' &&
+        s.type !== 'purchase_credit' &&
+        s.pen_color !== 'purple' &&
+        s.type !== 'payment_client' &&
+        s.type !== 'payment_supplier'
+      )
+      .reduce((sum, s) => sum + Math.max(0, Number(s.debt || 0)), 0)
 
     return {
       totalSalesCa,
@@ -182,6 +202,7 @@ export function ShopAccountingReport({
       totalCustomerDebts,
       totalStockPurchases,
       totalGeneralExpenses,
+      totalSupplierPayments,
       totalAllExpenses: totalStockPurchases + totalGeneralExpenses,
       costOfGoodsSold,
       realProfit,
