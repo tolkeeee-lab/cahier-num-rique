@@ -53,6 +53,7 @@ export function RealValueCalculatorModal({
 
   // Paliers personnalisés par l'utilisateur (stockés en string pour permettre d'effacer et retaper librement)
   const [customTierPrices, setCustomTierPrices] = useState<Record<string, string>>({})
+  const [lotSizeInput, setLotSizeInput] = useState<string>('3')
   const [showTiersAccordion, setShowTiersAccordion] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
@@ -71,6 +72,7 @@ export function RealValueCalculatorModal({
     setUnitSalePriceInput(initialSalePrice > 0 ? String(initialSalePrice) : '')
     setCurrentStockInput(String(initialStock))
     setCartonCostInput(initialCartonCost ? String(initialCartonCost) : '')
+    setLotSizeInput(product?.lot_quantity && product.lot_quantity > 1 ? String(product.lot_quantity) : '3')
 
     // Paliers existants
     const existing: Record<string, string> = {}
@@ -87,6 +89,7 @@ export function RealValueCalculatorModal({
   const multiplier = Math.max(1, parseInt(multiplierInput) || 1)
   const unitSalePrice = parseFloat(unitSalePriceInput) || 0
   const currentStock = Math.max(0, parseFloat(currentStockInput) || 0)
+  const lotSize = Math.max(0, parseInt(lotSizeInput) || 0)
 
   // ── Calculs Infaillibles ──────────────────────────────────────────────────
   const valuation = useMemo(() => {
@@ -99,30 +102,67 @@ export function RealValueCalculatorModal({
 
   // Paliers fusionnés avec les surcharges de l'utilisateur + vérification stricte de dégressivité
   const activeTiers: InfallibleTier[] = useMemo(() => {
+    const rawUnitCost = multiplier > 0 ? cartonCost / multiplier : 0
+
     const merged = autoTiers.map(tier => {
-      const hasCustom = Object.prototype.hasOwnProperty.call(customTierPrices, tier.id)
-      if (hasCustom) {
-        const rawStr = customTierPrices[tier.id]
-        const customPrice = rawStr === '' ? 0 : (parseFloat(rawStr) || 0)
-        const profit = customPrice - tier.realCost
-        const unitEq = tier.pieces > 0 ? Math.round(customPrice / tier.pieces) : 0
-        return {
+      let effectiveTier = tier
+
+      // Palier Lot personnalisable (taille libre : 2, 3, 4, 5, 6… ou 0 = pas de lot)
+      if (tier.id === 'lot3') {
+        if (lotSize <= 1) {
+          return {
+            ...tier,
+            pieces: 0,
+            label: 'Lot personnalisé (aucun)',
+            realCost: 0,
+            suggestedPrice: 0,
+            netProfit: 0,
+            marginPercent: 0,
+            unitEquivalentPrice: 0,
+            isLoss: false,
+            isInconsistent: false,
+          }
+        }
+        const customRealCost = Math.round(rawUnitCost * lotSize)
+        const defaultLotPrice = lotSize === 3 ? tier.suggestedPrice : Math.round(lotSize * unitSalePrice)
+        effectiveTier = {
           ...tier,
+          pieces: lotSize,
+          label: `Lot de ${lotSize} pièces`,
+          realCost: customRealCost,
+          suggestedPrice: defaultLotPrice,
+          netProfit: defaultLotPrice - customRealCost,
+          marginPercent: defaultLotPrice > 0 ? Math.round(((defaultLotPrice - customRealCost) / defaultLotPrice) * 100) : 0,
+          unitEquivalentPrice: Math.round(defaultLotPrice / lotSize),
+        }
+      }
+
+      const hasCustom = Object.prototype.hasOwnProperty.call(customTierPrices, effectiveTier.id)
+      if (hasCustom) {
+        const rawStr = customTierPrices[effectiveTier.id]
+        const customPrice = rawStr === '' ? 0 : (parseFloat(rawStr) || 0)
+        const profit = customPrice - effectiveTier.realCost
+        const unitEq = effectiveTier.pieces > 0 ? Math.round(customPrice / effectiveTier.pieces) : 0
+        return {
+          ...effectiveTier,
           suggestedPrice: customPrice,
           netProfit: profit,
           marginPercent: customPrice > 0 ? Math.round((profit / customPrice) * 100) : 0,
           unitEquivalentPrice: unitEq,
-          isLoss: customPrice > 0 && customPrice < tier.realCost,
+          isLoss: customPrice > 0 && customPrice < effectiveTier.realCost,
           isInconsistent: customPrice > 0 && unitEq > unitSalePrice,
         }
       }
-      return tier
+      return effectiveTier
     })
 
     // Vérifier qu'un plus gros palier n'est jamais plus cher à la pièce qu'un palier plus petit
     let prevUnitPrice = unitSalePrice || Infinity
     return merged.map((tier, idx) => {
-      const exactUnit = tier.pieces > 0 ? tier.suggestedPrice / tier.pieces : 0
+      if (tier.pieces <= 0 || tier.suggestedPrice <= 0) {
+        return { ...tier, isInconsistent: false }
+      }
+      const exactUnit = tier.suggestedPrice / tier.pieces
       const breaksDegressivity = idx > 0 && exactUnit > prevUnitPrice + 0.5
       if (exactUnit > 0) {
         prevUnitPrice = Math.min(prevUnitPrice, exactUnit)
@@ -132,7 +172,7 @@ export function RealValueCalculatorModal({
         isInconsistent: tier.isInconsistent || breaksDegressivity,
       }
     })
-  }, [autoTiers, customTierPrices, unitSalePrice])
+  }, [autoTiers, customTierPrices, unitSalePrice, lotSize, cartonCost, multiplier])
 
   if (!isOpen) return null
 
@@ -163,6 +203,13 @@ export function RealValueCalculatorModal({
         const lot3Tier = activeTiers.find(t => t.id === 'lot3')
         const detailTier = activeTiers.find(t => t.id === 'detail')
         const finalUnitPrice = (detailTier?.suggestedPrice && detailTier.suggestedPrice > 0) ? detailTier.suggestedPrice : unitSalePrice
+        const lotPriceVal = lot3Tier?.suggestedPrice || 0
+        // N'enregistrer un tarif lot que s'il existe vraiment (taille >= 2 et prix lot inférieur au tarif détail)
+        const hasRealLot = Boolean(
+          lotSize > 1 &&
+          lotPriceVal > 0 &&
+          (finalUnitPrice <= 0 || lotPriceVal < lotSize * finalUnitPrice)
+        )
 
         await onSaveProduct({
           multiplier,
@@ -174,8 +221,8 @@ export function RealValueCalculatorModal({
           half_package_price: halfTier?.suggestedPrice,
           quarter_package_price: quarterTier?.suggestedPrice,
           eighth_package_price: lot6Tier?.suggestedPrice,
-          lot_quantity: lot3Tier ? 3 : undefined,
-          lot_price: lot3Tier?.suggestedPrice,
+          lot_quantity: hasRealLot ? lotSize : 0,
+          lot_price: hasRealLot ? lotPriceVal : 0,
         })
       }
       onClose()
@@ -457,22 +504,37 @@ export function RealValueCalculatorModal({
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-7 h-7 rounded-lg border flex items-center justify-center text-[11px] font-semibold font-mono tabular-nums ${
-                            tier.id === 'carton'
-                              ? 'bg-[#064e3b] border-[#064e3b] text-white'
-                              : tier.id === 'half' || tier.id === 'quarter'
-                              ? 'bg-amber-100 border-amber-300 text-amber-950'
-                              : tier.id === 'detail'
-                              ? 'bg-blue-50 border-blue-200 text-blue-900'
-                              : 'bg-[#f5efe0] border-[#e2d6be] text-stone-800'
-                          }`}
-                        >
-                          {tier.pieces}
-                        </div>
+                        {tier.id === 'lot3' ? (
+                          <input
+                            type="number"
+                            min="0"
+                            max={multiplier}
+                            value={lotSizeInput}
+                            onChange={(e) => setLotSizeInput(e.target.value)}
+                            title="Nombre de pièces du lot (0 = pas de lot)"
+                            className="w-9 h-7 rounded-lg border border-amber-300 bg-amber-50 text-center text-[11px] font-semibold font-mono tabular-nums text-amber-950 focus:outline-none focus:border-emerald-700"
+                          />
+                        ) : (
+                          <div
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center text-[11px] font-semibold font-mono tabular-nums ${
+                              tier.id === 'carton'
+                                ? 'bg-[#064e3b] border-[#064e3b] text-white'
+                                : tier.id === 'half' || tier.id === 'quarter'
+                                ? 'bg-amber-100 border-amber-300 text-amber-950'
+                                : tier.id === 'detail'
+                                ? 'bg-blue-50 border-blue-200 text-blue-900'
+                                : 'bg-[#f5efe0] border-[#e2d6be] text-stone-800'
+                            }`}
+                          >
+                            {tier.pieces}
+                          </div>
+                        )}
                         <div>
                           <div className="text-xs font-semibold text-stone-900 flex items-center gap-1.5">
                             <span>{tier.label}</span>
+                            {tier.id === 'lot3' && (
+                              <span className="text-[10px] font-normal text-stone-400">(0 = aucun)</span>
+                            )}
                             {tier.isLoss && (
                               <span className="px-1.5 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-medium rounded">
                                 À perte
@@ -480,7 +542,7 @@ export function RealValueCalculatorModal({
                             )}
                           </div>
                           <div className="text-[11px] text-stone-500 font-mono tabular-nums">
-                            Coût réel : {formatPrice(tier.realCost)}
+                            {tier.pieces > 0 ? `Coût réel : ${formatPrice(tier.realCost)}` : 'Aucun tarif lot actif'}
                           </div>
                         </div>
                       </div>
