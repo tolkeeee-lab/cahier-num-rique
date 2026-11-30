@@ -151,22 +151,33 @@ export function ShopAccountingReport({
       }
     })
 
-    // Coût estimé des marchandises vendues (COGS)
+    // Coût réel des marchandises vendues (COGS) — uniquement sur les articles dont le prix d'achat est renseigné
     let costOfGoodsSold = 0
+    let trackedSalesCa = 0
     filteredSales.forEach(s => {
       const isClientSale = ['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(s.type) || s.pen_color === 'blue' || s.pen_color === 'yellow'
-      if (isClientSale && s.type !== 'client_request' && s.type !== 'payment_client') {
+      if (isClientSale && s.type !== 'client_request' && s.type !== 'payment_client' && s.type !== 'cash_adjustment') {
         s.articles?.forEach(art => {
           const prod = products.find(p => p.name.toLowerCase().trim() === art.name.toLowerCase().trim())
           const unitCost = prod?.unit_cost || 0
-          costOfGoodsSold += unitCost * (art.quantity || 1)
+          if (unitCost > 0) {
+            const qty = art.quantity || 1
+            costOfGoodsSold += unitCost * qty
+            trackedSalesCa += (art.unit_price || 0) * qty
+          }
         })
       }
     })
 
-    // Bénéfice Net Réalisé = CA Total - Coût exact des marchandises vendues (ou achats) - Dépenses d'exploitation
-    const realProfit = Math.round(totalSalesCa - (costOfGoodsSold > 0 ? costOfGoodsSold : totalStockPurchases) - totalGeneralExpenses)
-    const profitMarginPercent = totalSalesCa > 0 ? Math.round((realProfit / totalSalesCa) * 100) : 0
+    const untrackedSalesCa = Math.max(0, totalSalesCa - trackedSalesCa)
+
+    // Bénéfice Net Réalisé = (Ventes avec prix d'achat connu - Coût d'achat exact) - Dépenses d'exploitation
+    // Ne jamais compter à 100 % de bénéfice un article sans prix d'achat renseigné en stock
+    const profitBaseCa = trackedSalesCa > 0 ? trackedSalesCa : totalSalesCa
+    const realProfit = trackedSalesCa > 0
+      ? Math.round(trackedSalesCa - costOfGoodsSold - totalGeneralExpenses)
+      : Math.round(totalSalesCa - totalStockPurchases - totalGeneralExpenses)
+    const profitMarginPercent = profitBaseCa > 0 ? Math.round((realProfit / profitBaseCa) * 100) : 0
 
     // ── Valorisation Actuelle du Stock en Magasin (au franc exact pour zéro écart comptable) ──
     let totalStockPurchaseValue = 0  // Valeur d'Achat du stock immobilisé
@@ -205,6 +216,8 @@ export function ShopAccountingReport({
       totalSupplierPayments,
       totalAllExpenses: totalStockPurchases + totalGeneralExpenses,
       costOfGoodsSold,
+      trackedSalesCa,
+      untrackedSalesCa,
       realProfit,
       profitMarginPercent,
       totalStockPurchaseValue,
@@ -348,6 +361,11 @@ export function ShopAccountingReport({
             <span>Marge nette :</span>
             <span className="font-semibold tabular-nums text-white">{accounting.profitMarginPercent}%</span>
           </div>
+          {accounting.trackedSalesCa > 0 && accounting.untrackedSalesCa > 0 && (
+            <div className="text-[10px] font-mono text-emerald-200/80">
+              Hors {formatPrice(accounting.untrackedSalesCa)} sans prix d&apos;achat
+            </div>
+          )}
         </div>
 
         {/* Valeur du Stock en Magasin */}
@@ -454,6 +472,16 @@ export function ShopAccountingReport({
               </div>
               <span className="text-base font-semibold text-emerald-900 tabular-nums">{formatPrice(accounting.totalCashReceived)}</span>
             </div>
+
+            {accounting.totalSupplierPayments > 0 && (
+              <div className="p-2.5 bg-violet-50 border border-violet-200 rounded-xl flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold text-violet-950">Règlements fournisseurs versés :</span>
+                  <p className="text-[10px] text-violet-800">Sortis du tiroir pour solder nos dettes</p>
+                </div>
+                <span className="text-base font-semibold text-violet-900 tabular-nums">-{formatPrice(accounting.totalSupplierPayments)}</span>
+              </div>
+            )}
 
             <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between">
               <div>
