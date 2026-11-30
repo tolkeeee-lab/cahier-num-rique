@@ -62,7 +62,13 @@ export const StockTable: React.FC<StockTableProps> = ({
         return (
           <div
             key={prod.id}
-            className="bg-[#faf5e8] hover:bg-white/90 transition-colors rounded-xl border border-[#e2d6be] p-3.5 space-y-3"
+            className={`bg-[#faf5e8] hover:bg-white/90 transition-colors rounded-xl border p-3.5 space-y-3 ${
+              isOutOfStock
+                ? 'border-rose-300'
+                : isLow
+                ? 'border-amber-300'
+                : 'border-[#e2d6be]'
+            }`}
           >
             {/* Ligne 1 : Nom + Catégorie | Stepper Stock */}
             <div className="flex items-start justify-between gap-2.5">
@@ -150,19 +156,19 @@ export const StockTable: React.FC<StockTableProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenExpressAdjustment(prod, 'in')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-stone-200 text-[11px] font-medium transition-colors active:scale-[0.97] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50/90 hover:bg-emerald-100 text-emerald-800 border border-emerald-300/80 text-[11px] font-medium transition-colors active:scale-[0.97] cursor-pointer"
                       title="Entrée express / Achat carton"
                     >
-                      <PackagePlus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <PackagePlus className="w-3.5 h-3.5" strokeWidth={1.75} />
                       <span>Entrée</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenExpressAdjustment(prod, 'out')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-stone-700 border border-stone-200 text-[11px] font-medium transition-colors active:scale-[0.97] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50/80 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-medium transition-colors active:scale-[0.97] cursor-pointer"
                       title="Déclarer casse, perte ou conso"
                     >
-                      <PackageMinus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <PackageMinus className="w-3.5 h-3.5" strokeWidth={1.75} />
                       <span>Perte</span>
                     </button>
                   </>
@@ -174,10 +180,10 @@ export const StockTable: React.FC<StockTableProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenCalculator(prod)}
-                    className="p-1.5 sm:px-2 sm:py-1.5 rounded-lg bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 transition-colors active:scale-[0.97] cursor-pointer flex items-center gap-1 text-[11px] font-medium"
+                    className="p-1.5 sm:px-2 sm:py-1.5 rounded-lg bg-amber-50/90 hover:bg-amber-100 text-amber-900 border border-amber-300/80 transition-colors active:scale-[0.97] cursor-pointer flex items-center gap-1 text-[11px] font-medium"
                     title="Valeur réelle & paliers"
                   >
-                    <Calculator className="w-3.5 h-3.5 text-stone-500" strokeWidth={1.5} />
+                    <Calculator className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.75} />
                     <span className="hidden sm:inline">Paliers</span>
                   </button>
                 )}

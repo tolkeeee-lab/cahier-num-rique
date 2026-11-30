@@ -381,27 +381,44 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
       {/* Rangée 2 : Tiroirs KPI Défilables Horizontalement sur Mobile (et Grille 3 colonnes sur Écran Large) */}
       <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 font-mono sm:grid sm:grid-cols-3 w-full">
         {/* Tiroir Cash */}
-        <div className="flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 bg-[#faf5e8] border border-stone-900/10 rounded-xl px-3 py-1.5 relative flex flex-col justify-center">
-          <div className="flex items-center justify-between text-[11px] text-stone-600 font-medium gap-1.5">
-            <span className="flex items-center gap-1.5 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full bg-emerald-600 flex-shrink-0" /><span>{labels.tiroirCash}</span></span>
+        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 relative flex flex-col justify-center border ${
+          tiroirCaisse < 0
+            ? 'bg-rose-50/90 border-rose-300/80'
+            : 'bg-emerald-50/90 border-emerald-300/80'
+        }`}>
+          <div className={`flex items-center justify-between text-[11px] font-medium gap-1.5 ${
+            tiroirCaisse < 0 ? 'text-rose-800' : 'text-emerald-800'
+          }`}>
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${tiroirCaisse < 0 ? 'bg-rose-600' : 'bg-emerald-600'}`} />
+              <span>{labels.tiroirCash}</span>
+            </span>
             {onOpenCashAdjustment && (
               <button
                 type="button"
                 onClick={onOpenCashAdjustment}
-                className="text-[7.5px] sm:text-[8px] underline text-amber-800 font-semibold cursor-pointer flex-shrink-0"
+                className="text-[8px] sm:text-[9px] underline text-emerald-900 font-semibold cursor-pointer flex-shrink-0"
               >
                 Ajuster
               </button>
             )}
           </div>
-          <div className="text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight text-stone-950 whitespace-nowrap mt-0.5">
+          <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
+            tiroirCaisse < 0 ? 'text-rose-900' : 'text-emerald-950'
+          }`}>
             {formatPrice(tiroirCaisse)}
           </div>
         </div>
 
         {/* Crédits Dehors */}
-        <div className="flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 bg-[#faf5e8] border border-stone-900/10 rounded-xl px-3 py-1.5 flex flex-col justify-center">
-          <div className="flex items-center gap-1.5 text-[11px] text-stone-600 font-medium whitespace-nowrap">
+        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 flex flex-col justify-center border ${
+          argentDehors > 0
+            ? 'bg-rose-50/90 border-rose-300/80'
+            : 'bg-[#faf5e8] border-stone-900/10'
+        }`}>
+          <div className={`flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+            argentDehors > 0 ? 'text-rose-800' : 'text-stone-600'
+          }`}>
             <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" /><span>{labels.creditsDehors}</span>
           </div>
           <div className="text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight text-rose-900 whitespace-nowrap mt-0.5">
@@ -410,11 +427,19 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
         </div>
 
         {/* Nos Dettes */}
-        <div className="flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 bg-[#faf5e8] border border-stone-900/10 rounded-xl px-3 py-1.5 flex flex-col justify-center">
-          <div className="flex items-center gap-1.5 text-[11px] text-stone-600 font-medium whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-stone-800 flex-shrink-0" /><span>{labels.nosDettes}</span>
+        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 flex flex-col justify-center border ${
+          nosDettes > 0
+            ? 'bg-violet-50/90 border-violet-300/80'
+            : 'bg-[#faf5e8] border-stone-900/10'
+        }`}>
+          <div className={`flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+            nosDettes > 0 ? 'text-violet-800' : 'text-stone-600'
+          }`}>
+            <span className="w-1.5 h-1.5 rounded-full bg-violet-600 flex-shrink-0" /><span>{labels.nosDettes}</span>
           </div>
-          <div className="text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight text-stone-900 whitespace-nowrap mt-0.5">
+          <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
+            nosDettes > 0 ? 'text-violet-950' : 'text-stone-900'
+          }`}>
             {formatPrice(nosDettes)}
           </div>
         </div>

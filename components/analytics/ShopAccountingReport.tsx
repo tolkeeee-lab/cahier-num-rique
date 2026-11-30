@@ -270,9 +270,9 @@ export function ShopAccountingReport({
       {/* ── 2. Les 4 Piliers Financiers Majeurs ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* CA Total */}
-        <div className="bg-[#faf5e8] border border-stone-900/10 rounded-2xl p-4 space-y-1.5">
+        <div className="bg-blue-50/90 border border-blue-300/80 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-blue-900 font-mono text-xs font-semibold">
-            <span>CHIFFRE D'AFFAIRES (CA)</span>
+            <span>Chiffre d&apos;affaires</span>
             <span className="p-1.5 bg-blue-200/80 text-blue-900 rounded-xl">
               <Coins className="w-4 h-4" />
             </span>
@@ -280,16 +280,16 @@ export function ShopAccountingReport({
           <div className="text-2xl font-semibold text-blue-950 font-mono tabular-nums">
             {formatPrice(accounting.totalSalesCa)}
           </div>
-          <div className="text-[11px] text-blue-800 font-mono flex items-center justify-between pt-1 border-t border-blue-200/60">
+          <div className="text-[11px] text-blue-800 font-mono flex items-center justify-between pt-1 border-t border-blue-200">
             <span>Encaissé réel :</span>
             <span className="font-semibold tabular-nums">{formatPrice(accounting.totalCashReceived)}</span>
           </div>
         </div>
 
         {/* Dépenses Totales */}
-        <div className="bg-[#faf5e8] border border-stone-900/10 rounded-2xl p-4 space-y-1.5">
+        <div className="bg-rose-50/90 border border-rose-300/80 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-rose-900 font-mono text-xs font-semibold">
-            <span>DÉPENSES & ACHATS</span>
+            <span>Dépenses &amp; achats</span>
             <span className="p-1.5 bg-rose-200/80 text-rose-900 rounded-xl">
               <ArrowDownRight className="w-4 h-4" />
             </span>
@@ -297,40 +297,50 @@ export function ShopAccountingReport({
           <div className="text-2xl font-semibold text-rose-950 font-mono tabular-nums">
             {formatPrice(accounting.totalAllExpenses)}
           </div>
-          <div className="text-[11px] text-rose-800 font-mono flex items-center justify-between pt-1 border-t border-rose-200/60">
+          <div className="text-[11px] text-rose-800 font-mono flex items-center justify-between pt-1 border-t border-rose-200">
             <span>Achats stock : {formatPrice(accounting.totalStockPurchases)}</span>
           </div>
         </div>
 
-        {/* Bénéfice Net Réalisé */}
-        <div className="bg-[#faf5e8] border border-stone-900/10 rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-emerald-900 font-mono text-xs font-semibold">
-            <span>BÉNÉFICE NET RÉEL</span>
-            <span className="p-1.5 bg-emerald-200 text-emerald-950 rounded-xl">
+        {/* Bénéfice Net Réalisé (Chiffre phare) */}
+        <div className={`rounded-2xl p-4 space-y-1.5 border ${
+          accounting.realProfit >= 0
+            ? 'bg-[#064e3b] border-[#064e3b] text-white'
+            : 'bg-rose-900 border-rose-900 text-white'
+        }`}>
+          <div className={`flex items-center justify-between font-mono text-xs font-semibold ${
+            accounting.realProfit >= 0 ? 'text-emerald-200' : 'text-rose-200'
+          }`}>
+            <span>Bénéfice net réel</span>
+            <span className={`p-1.5 rounded-xl ${
+              accounting.realProfit >= 0 ? 'bg-white/15 text-amber-300' : 'bg-white/15 text-rose-200'
+            }`}>
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-900 font-mono tabular-nums">
+          <div className="text-2xl font-semibold text-white font-mono tabular-nums">
             {accounting.realProfit >= 0 ? `+${formatPrice(accounting.realProfit)}` : formatPrice(accounting.realProfit)}
           </div>
-          <div className="text-[11px] text-emerald-800 font-mono flex items-center justify-between pt-1 border-t border-emerald-200/60">
+          <div className={`text-[11px] font-mono flex items-center justify-between pt-1 border-t ${
+            accounting.realProfit >= 0 ? 'text-emerald-200 border-white/15' : 'text-rose-200 border-white/15'
+          }`}>
             <span>Marge nette :</span>
-            <span className="font-semibold tabular-nums">{accounting.profitMarginPercent}%</span>
+            <span className="font-semibold tabular-nums text-white">{accounting.profitMarginPercent}%</span>
           </div>
         </div>
 
         {/* Valeur du Stock en Magasin */}
-        <div className="bg-[#faf5e8] border border-stone-900/10 rounded-2xl p-4 space-y-1.5">
+        <div className="bg-amber-50/90 border border-amber-300/80 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-amber-900 font-mono text-xs font-semibold">
-            <span>VALEUR STOCK EN RAYON</span>
-            <span className="p-1.5 bg-amber-200 text-amber-950 rounded-xl">
+            <span>Valeur stock en rayon</span>
+            <span className="p-1.5 bg-amber-200/80 text-amber-950 rounded-xl">
               <Package className="w-4 h-4" />
             </span>
           </div>
           <div className="text-2xl font-semibold text-amber-950 font-mono tabular-nums">
             {formatPrice(accounting.totalStockPurchaseValue)}
           </div>
-          <div className="text-[11px] text-amber-800 font-mono flex items-center justify-between pt-1 border-t border-amber-200/60">
+          <div className="text-[11px] text-amber-800 font-mono flex items-center justify-between pt-1 border-t border-amber-200">
             <span>Revente potentielle :</span>
             <span className="font-semibold tabular-nums">{formatPrice(accounting.totalStockSalesValue)}</span>
           </div>

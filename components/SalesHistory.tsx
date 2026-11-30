@@ -397,7 +397,7 @@ export function SalesHistory({
                   </div>
 
                   <div className="flex items-center gap-2 text-xs flex-wrap justify-end">
-                    <span className="px-2.5 py-0.5 rounded-md font-semibold text-xs bg-white text-stone-900 border border-stone-200 font-mono tabular-nums">
+                    <span className="px-2.5 py-0.5 rounded-md font-semibold text-xs bg-blue-50 text-blue-900 border border-blue-200 font-mono tabular-nums">
                       CA : +{formatPrice(salesTotal)}
                     </span>
 
@@ -454,30 +454,30 @@ export function SalesHistory({
                     )}
 
                     <div className="space-y-1.5">
-                      <div className="flex justify-between items-center bg-[#faf5e8] px-3 py-2 rounded-lg border border-stone-200">
-                        <span className="text-stone-700 font-medium flex items-center gap-2">
+                      <div className="flex justify-between items-center bg-emerald-50/75 px-3 py-2 rounded-lg border border-emerald-200">
+                        <span className="text-emerald-900 font-medium flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
                           <span>Ventes au comptant (encaissées)</span>
                         </span>
-                        <span className="font-semibold text-stone-900 text-sm font-mono tabular-nums">+{formatPrice(salesCashTotal)}</span>
+                        <span className="font-semibold text-emerald-950 text-sm font-mono tabular-nums">+{formatPrice(salesCashTotal)}</span>
                       </div>
 
                       {repaymentsReceivedTotal > 0 && (
-                        <div className="flex justify-between items-center bg-[#faf5e8] px-3 py-2 rounded-lg border border-stone-200">
-                          <span className="text-stone-700 font-medium flex items-center gap-2">
+                        <div className="flex justify-between items-center bg-sky-50/75 px-3 py-2 rounded-lg border border-sky-200">
+                          <span className="text-sky-900 font-medium flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-sky-600 inline-block" />
                             <span>Dettes clients remboursées</span>
                           </span>
-                          <span className="font-semibold text-stone-900 text-sm font-mono tabular-nums">+{formatPrice(repaymentsReceivedTotal)}</span>
+                          <span className="font-semibold text-sky-950 text-sm font-mono tabular-nums">+{formatPrice(repaymentsReceivedTotal)}</span>
                         </div>
                       )}
 
-                      <div className="flex justify-between items-center bg-[#faf5e8] px-3 py-2 rounded-lg border border-stone-200">
-                        <span className="text-stone-700 font-medium flex items-center gap-2">
+                      <div className="flex justify-between items-center bg-rose-50/75 px-3 py-2 rounded-lg border border-rose-200">
+                        <span className="text-rose-900 font-medium flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-rose-600 inline-block" />
                           <span>Dépenses diverses payées</span>
                         </span>
-                        <span className="font-semibold text-rose-700 text-sm font-mono tabular-nums">-{formatPrice(expensesTotal)}</span>
+                        <span className="font-semibold text-rose-800 text-sm font-mono tabular-nums">-{formatPrice(expensesTotal)}</span>
                       </div>
 
                       {stockCashTotal > 0 && (

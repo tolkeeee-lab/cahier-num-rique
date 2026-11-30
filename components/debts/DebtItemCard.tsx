@@ -141,10 +141,10 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
             <div
               className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs font-semibold flex-shrink-0 border ${
                 isSettled
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-900/15'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : isSupplier
-                  ? 'bg-stone-100 text-stone-700 border-violet-900/15'
-                  : 'bg-[#faf5e8] text-stone-800 border-stone-900/10'
+                  ? 'bg-violet-50 text-violet-800 border-violet-200'
+                  : 'bg-rose-50 text-rose-800 border-rose-200'
               }`}
             >
               {isSettled ? <CheckCircle2 className="w-4 h-4 text-emerald-700" strokeWidth={1.75} /> : getInitials(debt.client_name)}
@@ -158,8 +158,8 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                 <span
                   className={`text-[10px] px-2 py-0.5 rounded-md font-medium border ${
                     isSupplier
-                      ? 'bg-stone-100 text-stone-700 border-violet-900/15'
-                      : 'bg-[#faf5e8] text-stone-700 border-stone-900/10'
+                      ? 'bg-violet-50 text-violet-800 border-violet-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
                   }`}
                 >
                   {isSupplier ? 'Fournisseur' : 'Client'}
@@ -208,7 +208,7 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                 isSettled
                   ? 'text-emerald-800 line-through'
                   : isSupplier
-                  ? 'text-stone-950'
+                  ? 'text-violet-900'
                   : 'text-rose-900'
               }`}
             >
