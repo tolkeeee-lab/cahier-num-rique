@@ -371,6 +371,9 @@ export async function getOfflineSalesAsync(shopId: string): Promise<OfflineSale[
 
 export function saveOfflineSale(shopId: string, sale: OfflineSale): void {
   const sales = [...getOfflineSales(shopId)]
+  const existingIdx = sale.id ? sales.findIndex(s => s.id === sale.id) : -1
+  const isNewSale = existingIdx === -1
+
   if (sale.type === 'cash_out' && !sale.category) {
     sale.category = classifyOfflineExpense(sale.notes)
   }
@@ -383,7 +386,11 @@ export function saveOfflineSale(shopId: string, sale: OfflineSale): void {
   }
   // Horodatage de création et modification
   sale.updated_at = new Date().toISOString()
-  sales.push(sale)
+  if (isNewSale) {
+    sales.push(sale)
+  } else {
+    sales[existingIdx] = sale
+  }
 
   // 1. Mise à jour instantanée du cache mémoire
   _salesCache.set(shopId, sales)
@@ -397,8 +404,8 @@ export function saveOfflineSale(shopId: string, sale: OfflineSale): void {
   // 3. Persistance d'autorité dans IndexedDB (illimité)
   idbSaveSale(sale).catch(() => {})
 
-  // Répercussion immédiate sur le stock local pour tout mouvement de marchandise
-  if (sale.status !== 'crossed_out' && sale.articles && sale.articles.length > 0) {
+  // Répercussion immédiate sur le stock local UNIQUEMENT lors de la 1re création (évite toute double/triple déduction sur écho Realtime)
+  if (isNewSale && sale.status !== 'crossed_out' && sale.articles && sale.articles.length > 0) {
     const isOut = ['cash_in', 'sale', 'sale_cash', 'sale_credit', 'stock_damage', 'personal_use'].includes(sale.type)
     const isIn = ['purchase_cash', 'purchase_credit', 'stock_cash', 'stock_in'].includes(sale.type)
     if (isOut || isIn) {

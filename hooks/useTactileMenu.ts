@@ -14,7 +14,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react'
-import { getOfflineProducts, saveOfflineProduct, generateOfflineId } from '@/lib/offlineDb'
+import { getOfflineProducts, saveOfflineProduct, replaceOfflineProducts, generateOfflineId } from '@/lib/offlineDb'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -148,6 +148,10 @@ export function useTactileMenu({
         if (res.ok) {
           const data = await res.json()
           if (data.products && data.products.length > 0) {
+            // Aligner immédiatement le cache local sur la vérité Supabase (évite tout écart dans les suggestions du cahier)
+            try {
+              replaceOfflineProducts(shopId, data.products)
+            } catch {}
             setMenuItems(buildMenu(data.products))
             return
           }
