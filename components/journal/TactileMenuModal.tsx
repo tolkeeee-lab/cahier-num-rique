@@ -56,9 +56,13 @@ export function TactileMenuModal({
   const [newCategory, setNewCategory] = useState('')
   const [isSavingNew, setIsSavingNew] = useState(false)
   const [recentlyTappedId, setRecentlyTappedId] = useState<string | null>(null)
+  const [tapCounts, setTapCounts] = useState<Record<string, number>>({})
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) {
+      setTapCounts({})
+      return
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose()
@@ -78,13 +82,16 @@ export function TactileMenuModal({
     return it.name.toLowerCase().includes(q) || String(it.price).includes(q)
   })
 
+  const totalTaps = Object.values(tapCounts).reduce((sum, n) => sum + n, 0)
+
   const handleTap = (item: MenuItem) => {
     onTapItem(item)
+    setTapCounts((prev) => ({ ...prev, [item.id]: (prev[item.id] || 0) + 1 }))
     // Feedback visuel rapide (flash vert) sans fermer le tiroir
     setRecentlyTappedId(item.id)
     setTimeout(() => {
       setRecentlyTappedId(null)
-    }, 400)
+    }, 350)
   }
 
   const handleSubmitNew = async (e: React.FormEvent) => {
@@ -100,22 +107,27 @@ export function TactileMenuModal({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-end pb-16 sm:pb-20 bg-black/25 backdrop-blur-2xs animate-in fade-in duration-150 pointer-events-none">
-      {/* Arrière-plan cliquable pour fermer */}
-      <div className="flex-1 pointer-events-auto" onClick={onClose} />
+    <div className="fixed inset-x-0 top-0 bottom-[5.75rem] sm:bottom-24 z-40 flex flex-col justify-end px-2 sm:px-4 pointer-events-none">
+      {/* Arrière-plan cliquable uniquement au-dessus de la barre de saisie (laisse la saisie 100 % visible et cliquable) */}
+      <div className="flex-1 bg-stone-950/15 pointer-events-auto" onClick={onClose} />
 
-      {/* Ruban horizontal compact et défilable positionné juste au-dessus de la barre WhatsApp */}
-      <div className="w-full max-w-4xl mx-auto bg-[#fffdf2] border-2 border-amber-400 rounded-3xl p-3 shadow-2xl space-y-2 animate-in slide-in-from-bottom duration-200 pointer-events-auto">
+      {/* Ruban horizontal compact positionné nettement au-dessus de la barre de saisie */}
+      <div className="w-full max-w-4xl mx-auto bg-[#faf5e8] border border-amber-400 rounded-2xl p-3 shadow-[0_12px_32px_-8px_rgba(28,25,23,0.22)] space-y-2 animate-in slide-in-from-bottom-3 duration-150 pointer-events-auto">
         
         {/* En-tête ultra fin du ruban */}
-        <div className="flex items-center justify-between gap-2 border-b border-amber-200 pb-1.5 flex-wrap">
+        <div className="flex items-center justify-between gap-2 border-b border-[#e2d6be] pb-1.5 flex-wrap">
           <div className="flex items-center gap-1.5">
-            <div className="w-6 h-6 rounded-lg bg-amber-400 text-amber-950 flex items-center justify-center font-semibold shadow-xs">
+            <div className="w-6 h-6 rounded-lg bg-amber-400 text-amber-950 flex items-center justify-center font-semibold">
               <Zap className="w-3.5 h-3.5 fill-amber-950" strokeWidth={1.75} />
             </div>
-            <span className="font-semibold text-amber-950 text-xs font-mono">
-              Raccourcis 1-Tap (Défilement Horizontal)
+            <span className="font-semibold text-stone-900 text-xs">
+              Raccourcis 1-touche
             </span>
+            {totalTaps > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-mono tabular-nums font-semibold">
+                {totalTaps} ajouté{totalTaps > 1 ? 's' : ''}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -194,23 +206,32 @@ export function TactileMenuModal({
           <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5 scrollbar-none w-full">
             {filteredItems.map((item) => {
               const isTapped = recentlyTappedId === item.id
+              const count = tapCounts[item.id] || 0
 
               return (
                 <div key={item.id} className="relative group flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => handleTap(item)}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition-colors shadow-xs cursor-pointer active:scale-[0.97] whitespace-nowrap select-none ${
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer active:scale-[0.97] whitespace-nowrap select-none ${
                       isTapped
-                        ? 'bg-emerald-600 text-white border-emerald-700 scale-105 ring-2 ring-emerald-400'
-                        : 'bg-white hover:bg-amber-100 border-amber-300 hover:border-amber-500 text-gray-900 shadow-2xs'
+                        ? 'bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-400/60'
+                        : count > 0
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
+                        : 'bg-white hover:bg-amber-50 border-amber-300 hover:border-amber-500 text-stone-900'
                     }`}
                   >
-                    {item.emoji ? <span className="text-base">{item.emoji}</span> : <Package className="w-4 h-4 text-amber-700 flex-shrink-0" strokeWidth={1.75} />}
-                    <span className="font-bold text-xs">{item.name}</span>
+                    {item.emoji ? <span className="text-base">{item.emoji}</span> : <Package className="w-4 h-4 text-amber-700 flex-shrink-0" strokeWidth={1.5} />}
+                    <span className="font-semibold text-xs">{item.name}</span>
+
+                    {count > 0 && (
+                      <span className={`px-1.5 py-0.5 rounded-md font-mono tabular-nums text-[11px] font-semibold ${isTapped ? 'bg-white/20 text-white' : 'bg-emerald-700 text-white'}`}>
+                        ×{count}
+                      </span>
+                    )}
 
                     {isTapped ? (
-                       <Check className="w-3.5 h-3.5 text-white flex-shrink-0 animate-in zoom-in-50" strokeWidth={1.75} />
+                       <Check className="w-3.5 h-3.5 text-white flex-shrink-0" strokeWidth={2} />
                     ) : (
                       item.price > 0 && (
                         <span className="text-amber-900 font-mono font-semibold text-[11px] bg-amber-100/90 border border-amber-300/80 px-1.5 py-0.5 tabular-nums rounded-lg flex-shrink-0">

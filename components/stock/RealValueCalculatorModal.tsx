@@ -339,18 +339,18 @@ export function RealValueCalculatorModal({
             </div>
           </div>
 
-          {/* 2. Indicateurs de rentabilité */}
+          {/* 2. Indicateurs de rentabilité (repères couleurs métier clairs) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="p-3 bg-[#faf5e8] border border-[#e2d6be] rounded-xl space-y-0.5">
-              <div className="text-[11px] font-medium text-stone-500">Coût de revient</div>
+              <div className="text-[11px] font-medium text-stone-600">Coût de revient</div>
               <div className="text-base font-mono font-semibold text-stone-900 tabular-nums">
                 {formatPrice(valuation.unitCost)}
               </div>
               <div className="text-[10px] text-stone-500">par pièce</div>
             </div>
 
-            <div className="p-3 bg-[#faf5e8] border border-[#e2d6be] rounded-xl space-y-0.5">
-              <div className="text-[11px] font-medium text-stone-500">Marge nette</div>
+            <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-emerald-900">Marge nette</div>
               <div className="text-base font-mono font-semibold text-emerald-700 tabular-nums">
                 +{formatPrice(valuation.unitMargin)}
               </div>
@@ -359,20 +359,20 @@ export function RealValueCalculatorModal({
               </div>
             </div>
 
-            <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-0.5">
-              <div className="text-[11px] font-medium text-emerald-900">Bénéfice / carton</div>
-              <div className="text-base font-mono font-semibold text-emerald-800 tabular-nums">
+            <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-amber-900">Bénéfice / carton</div>
+              <div className="text-base font-mono font-semibold text-amber-950 tabular-nums">
                 +{formatPrice(valuation.cartonNetProfitDetail)}
               </div>
-              <div className="text-[10px] text-emerald-700">au détail</div>
+              <div className="text-[10px] text-amber-800">au détail</div>
             </div>
 
-            <div className="p-3 bg-[#faf5e8] border border-[#e2d6be] rounded-xl space-y-0.5">
-              <div className="text-[11px] font-medium text-stone-500">Valeur en rayon</div>
-              <div className="text-base font-mono font-semibold text-stone-900 tabular-nums">
+            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-0.5">
+              <div className="text-[11px] font-medium text-blue-900">Valeur en rayon</div>
+              <div className="text-base font-mono font-semibold text-blue-950 tabular-nums">
                 {formatPrice(valuation.immobilizedPurchaseValue)}
               </div>
-              <div className="text-[10px] text-stone-500 font-mono tabular-nums">
+              <div className="text-[10px] text-blue-800 font-mono tabular-nums">
                 {valuation.fullCartons > 0 ? `${valuation.fullCartons} ctn + ${valuation.loosePieces} pcs` : `${valuation.loosePieces} pcs`}
               </div>
             </div>
