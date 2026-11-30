@@ -95,9 +95,9 @@ export function RealValueCalculatorModal({
     return generateInfalliblePriceTiers(cartonCost, multiplier, unitSalePrice)
   }, [cartonCost, multiplier, unitSalePrice])
 
-  // Paliers fusionnés avec les surcharges de l'utilisateur
+  // Paliers fusionnés avec les surcharges de l'utilisateur + vérification stricte de dégressivité
   const activeTiers: InfallibleTier[] = useMemo(() => {
-    return autoTiers.map(tier => {
+    const merged = autoTiers.map(tier => {
       const customPrice = customTierPrices[tier.id]
       if (customPrice && customPrice > 0) {
         const profit = customPrice - tier.realCost
@@ -113,6 +113,20 @@ export function RealValueCalculatorModal({
         }
       }
       return tier
+    })
+
+    // Vérifier qu'un plus gros palier n'est jamais plus cher à la pièce qu'un palier plus petit
+    let prevUnitPrice = unitSalePrice || Infinity
+    return merged.map((tier, idx) => {
+      const exactUnit = tier.pieces > 0 ? tier.suggestedPrice / tier.pieces : 0
+      const breaksDegressivity = idx > 0 && exactUnit > prevUnitPrice + 0.5
+      if (exactUnit > 0) {
+        prevUnitPrice = Math.min(prevUnitPrice, exactUnit)
+      }
+      return {
+        ...tier,
+        isInconsistent: tier.isInconsistent || breaksDegressivity,
+      }
     })
   }, [autoTiers, customTierPrices, unitSalePrice])
 
@@ -407,9 +421,23 @@ export function RealValueCalculatorModal({
 
             {showTiersAccordion && (
               <div className="p-3.5 space-y-2.5">
-                <p className="text-[11px] text-gray-500">
-                  Les prix sont calculés automatiquement avec une marge garantie. Tu peux modifier n'importe quel prix en tapant directement dessus :
-                </p>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-[11px] text-stone-500">
+                    Les prix sont calculés automatiquement avec une marge garantie. Vous pouvez ajuster n&apos;importe quel palier :
+                  </p>
+                  {Object.keys(customTierPrices).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioFeedback.playTick()
+                        setCustomTierPrices({})
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#faf5e8] hover:bg-[#efe6d1] border border-[#e2d6be] text-stone-800 text-[11px] font-medium cursor-pointer transition-colors active:scale-[0.97]"
+                    >
+                      Recalculer auto
+                    </button>
+                  )}
+                </div>
 
                 <div className="space-y-2">
                   {activeTiers.map((tier) => (
@@ -418,6 +446,8 @@ export function RealValueCalculatorModal({
                       className={`flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
                         tier.isLoss
                           ? 'bg-red-50 border-red-300 text-red-900'
+                          : tier.isInconsistent
+                          ? 'bg-amber-50 border-amber-400 text-amber-950'
                           : tier.id === 'carton'
                           ? 'bg-amber-50/80 border-amber-300'
                           : 'bg-white border-amber-200/80'

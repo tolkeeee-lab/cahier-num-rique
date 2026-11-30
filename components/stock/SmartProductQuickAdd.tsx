@@ -203,15 +203,31 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
       0
 
     if (numMult > 1) {
-      if (!wPrice && uPrice > 0) wPrice = Math.round((uPrice * numMult * 0.88) / 100) * 100
+      const halfPieces = Math.round(numMult * 0.5)
+      const quarterPieces = Math.round(numMult * 0.25)
+      const eighthPieces = numMult >= 48 ? Math.round(numMult / 8) : Math.min(6, numMult)
+
+      if (!wPrice && uPrice > 0) wPrice = Math.round((uPrice * numMult * 0.85) / 100) * 100
       if (wPrice > 0) {
-        if (overrides.half_package_price === undefined) hPrice = Math.round(wPrice / 2)
-        if (overrides.quarter_package_price === undefined && numMult >= 4) qPrice = Math.round(wPrice / 4)
-        if (overrides.eighth_package_price === undefined && numMult >= 8) ePrice = Math.round(wPrice / 8)
+        const cartonUnitEq = wPrice / numMult
+        if (overrides.half_package_price === undefined) {
+          hPrice = Math.round((Math.max(cartonUnitEq * 1.03, uPrice * 0.90) * halfPieces) / 50) * 50
+          if (uPrice > 0) hPrice = Math.min(hPrice, uPrice * halfPieces)
+        }
+        if (overrides.quarter_package_price === undefined && numMult >= 4) {
+          const halfUnitEq = halfPieces > 0 && hPrice > 0 ? hPrice / halfPieces : cartonUnitEq
+          qPrice = Math.round((Math.max(halfUnitEq * 1.02, uPrice * 0.92) * quarterPieces) / 25) * 25
+          if (uPrice > 0) qPrice = Math.min(qPrice, uPrice * quarterPieces)
+        }
+        if (overrides.eighth_package_price === undefined && numMult >= 8) {
+          const quarterUnitEq = quarterPieces > 0 && qPrice > 0 ? qPrice / quarterPieces : cartonUnitEq
+          ePrice = Math.round((Math.max(quarterUnitEq * 1.02, uPrice * 0.94) * eighthPieces) / 25) * 25
+          if (uPrice > 0) ePrice = Math.min(ePrice, uPrice * eighthPieces)
+        }
       } else if (uPrice > 0) {
-        if (!hPrice) hPrice = Math.round((uPrice * (numMult / 2) * 0.92) / 50) * 50
-        if (!qPrice && numMult >= 4) qPrice = Math.round((uPrice * (numMult / 4) * 0.95) / 25) * 25
-        if (!ePrice && numMult >= 8) ePrice = Math.round((uPrice * (numMult / 8) * 0.97) / 25) * 25
+        if (!hPrice) hPrice = Math.round((uPrice * halfPieces * 0.90) / 50) * 50
+        if (!qPrice && numMult >= 4) qPrice = Math.round((uPrice * quarterPieces * 0.92) / 25) * 25
+        if (!ePrice && numMult >= 8) ePrice = Math.round((uPrice * eighthPieces * 0.94) / 25) * 25
       }
     }
 
