@@ -209,12 +209,12 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
               .reduce((sum, s) => sum + (s.total || 0), 0)
 
             const purpleCreditTotal = allDaySales
-              .filter(s => s.pen_color === 'purple' || s.type === 'stock_credit')
-              .reduce((sum, s) => sum + (s.total || 0), 0)
+              .filter(s => s.pen_color === 'purple' || s.type === 'stock_credit' || s.type === 'purchase_credit')
+              .reduce((sum, s) => sum + Math.max(0, Number(s.debt ?? 0)), 0)
 
             const yellowCreditTotal = allDaySales
               .filter(s => s.pen_color === 'yellow' || s.type === 'sale_credit')
-              .reduce((sum, s) => sum + (s.debt || s.total || 0), 0)
+              .reduce((sum, s) => sum + Math.max(0, Number(s.debt ?? 0)), 0)
 
             const salesCashTotal = allDaySales
               .filter(s => s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale' || s.type === 'sale_cash' || s.type === 'payment_client')

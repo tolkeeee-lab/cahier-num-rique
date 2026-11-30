@@ -168,7 +168,12 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
 
               <div className="flex items-center gap-2 flex-wrap text-[11px] text-stone-500">
                 <span className="font-mono">
-                  {new Date(debt.created_at).toLocaleDateString('fr-FR')}
+                  {(() => {
+                    const rawDate = debt.created_at || history[0]?.date
+                    if (!rawDate) return ''
+                    const d = new Date(rawDate)
+                    return isNaN(d.getTime()) ? String(rawDate) : d.toLocaleDateString('fr-FR')
+                  })()}
                 </span>
                 {isOverdue && (
                   <span className="inline-flex items-center gap-1 text-rose-700 font-medium">
