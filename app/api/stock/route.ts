@@ -233,6 +233,7 @@ function filterProductDbColumns(obj: Record<string, any>): Record<string, any> {
     'wholesale_price',
     'half_package_price',
     'quarter_package_price',
+    'eighth_package_price',
     'is_service',
     'lot_quantity',
     'lot_price',
@@ -282,6 +283,7 @@ export async function POST(request: Request) {
       wholesale_price,
       half_package_price,
       quarter_package_price,
+      eighth_package_price,
       is_service,
       lot_quantity,
       lot_price,
@@ -311,6 +313,7 @@ const cleanData: Record<string, any> = sanitizeProductData({
       wholesale_price: wholesale_price ?? 0,
       half_package_price: half_package_price ?? 0,
       quarter_package_price: quarter_package_price ?? 0,
+      eighth_package_price: eighth_package_price ?? 0,
       is_service: is_service ?? false,
       lot_quantity: lot_quantity ?? 0,
       lot_price: lot_price ?? 0,
@@ -416,6 +419,7 @@ export async function PATCH(request: Request) {
       wholesale_price,
       half_package_price,
       quarter_package_price,
+      eighth_package_price,
       is_service,
       lot_quantity,
       lot_price,
@@ -459,6 +463,7 @@ let updates: Record<string, any> = {}
     if (wholesale_price !== undefined) updates.wholesale_price = wholesale_price
     if (half_package_price !== undefined) updates.half_package_price = half_package_price
     if (quarter_package_price !== undefined) updates.quarter_package_price = quarter_package_price
+    if (eighth_package_price !== undefined) updates.eighth_package_price = eighth_package_price
     if (is_service !== undefined) updates.is_service = is_service
     if (lot_quantity !== undefined) updates.lot_quantity = lot_quantity
     if (lot_price !== undefined) updates.lot_price = lot_price

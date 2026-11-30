@@ -166,54 +166,52 @@ export const StockSuggestionsBubble: React.FC<StockSuggestionsBubbleProps> = ({
                   </span>
                 </button>
 
-                {/* 2. Palier Quart de Carton */}
+                {/* 2. Palier Quart de Carton (toujours 1 quart réel, jamais multiplié par qty détail) */}
                 {hasPackaging && mult >= 4 && (
                   <button
                     type="button"
                     onClick={() => {
                       audioFeedback.playPenClick()
-                      const total = quarterPrice * qty
-                      const pieces = Math.max(1, Math.round(mult * 0.25)) * qty
+                      const pieces = Math.max(1, Math.round(mult * 0.25))
                       onSelectSuggestion(item, {
                         label: '1/4 carton',
-                        inputText: `${qty > 1 ? `${qty} ` : ''}1/4 ${pkgName} de ${item.name} à ${total}`,
-                        price: total,
+                        inputText: `1/4 ${pkgName} de ${item.name} à ${quarterPrice}`,
+                        price: quarterPrice,
                         piecesCount: pieces,
                       })
                     }}
                     className="px-2.5 py-1 bg-white hover:bg-amber-100/80 border border-amber-300/80 hover:border-amber-400 text-amber-950 rounded-lg text-xs font-bold transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer flex items-center gap-1 shadow-2xs"
                   >
                     <span className="text-[10px] text-amber-800 font-sans">
-                      1/4 {pkgName} <span className="font-mono text-[9px] opacity-70">({Math.round(mult * 0.25 * qty)} pcs)</span>
+                      1/4 {pkgName} <span className="font-mono text-[9px] opacity-70">({Math.max(1, Math.round(mult * 0.25))} pcs)</span>
                     </span>
                     <span className="font-mono text-[11px] font-semibold text-amber-900 tabular-nums">
-                      {formatPrice(quarterPrice * qty)}
+                      {formatPrice(quarterPrice)}
                     </span>
                   </button>
                 )}
 
-                {/* 3. Palier Demi-Carton */}
+                {/* 3. Palier Demi-Carton (toujours 1 demi réel, jamais multiplié par qty détail) */}
                 {hasPackaging && mult >= 2 && (
                   <button
                     type="button"
                     onClick={() => {
                       audioFeedback.playPenClick()
-                      const total = halfPrice * qty
-                      const pieces = Math.max(1, Math.round(mult * 0.5)) * qty
+                      const pieces = Math.max(1, Math.round(mult * 0.5))
                       onSelectSuggestion(item, {
                         label: '1/2 carton',
-                        inputText: `${qty > 1 ? `${qty} ` : ''}1/2 ${pkgName} de ${item.name} à ${total}`,
-                        price: total,
+                        inputText: `1/2 ${pkgName} de ${item.name} à ${halfPrice}`,
+                        price: halfPrice,
                         piecesCount: pieces,
                       })
                     }}
                     className="px-2.5 py-1 bg-amber-200/80 hover:bg-amber-300/80 border border-amber-400/90 text-amber-950 rounded-lg text-xs font-bold transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer flex items-center gap-1 shadow-xs"
                   >
                     <span className="text-[10px] text-amber-900 font-semibold font-sans">
-                      1/2 {pkgName} <span className="font-mono text-[9px] opacity-80">({Math.round(mult * 0.5 * qty)} pcs)</span>
+                      1/2 {pkgName} <span className="font-mono text-[9px] opacity-80">({Math.max(1, Math.round(mult * 0.5))} pcs)</span>
                     </span>
                     <span className="font-mono text-[11px] font-semibold text-amber-950 tabular-nums">
-                      {formatPrice(halfPrice * qty)}
+                      {formatPrice(halfPrice)}
                     </span>
                   </button>
                 )}
