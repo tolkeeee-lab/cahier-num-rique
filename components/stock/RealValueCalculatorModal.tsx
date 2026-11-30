@@ -14,6 +14,7 @@ import {
 import {
   calculateInfallibleValuation,
   generateInfalliblePriceTiers,
+  roundToCfaCurrency,
   InfallibleTier,
 } from '@/lib/stock/infallibleValuation'
 import { formatPrice } from '@/lib/penUtils'
@@ -382,7 +383,7 @@ export function RealValueCalculatorModal({
                 <span>Valeur en rayon</span>
               </div>
               <div className="text-base font-mono font-semibold text-blue-950 tabular-nums">
-                {formatPrice(valuation.immobilizedPurchaseValue)}
+                {formatPrice(roundToCfaCurrency(valuation.immobilizedPurchaseValue, 25))}
               </div>
               <div className="text-[10px] text-blue-800 font-mono tabular-nums">
                 {valuation.fullCartons > 0 ? `${valuation.fullCartons} ctn + ${valuation.loosePieces} pcs` : `${valuation.loosePieces} pcs`}

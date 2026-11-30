@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { getOfflineProducts, OfflineProduct } from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
+import { roundToCfaCurrency } from '@/lib/stock/infallibleValuation'
 import { exportSalesToCSV, exportSalesToPDF, generateWhatsAppPerformanceReport } from '@/lib/exportUtils'
 import { reconcileDebts } from '@/hooks/useJournalData'
 
@@ -164,24 +165,28 @@ export function ShopAccountingReport({
       }
     })
 
-    // Bénéfice Net Réalisé = CA Total - Coût des marchandises vendues (ou achats) - Dépenses générales
-    const realProfit = totalSalesCa - (costOfGoodsSold > 0 ? costOfGoodsSold : totalStockPurchases) - totalGeneralExpenses
+    // Bénéfice Net Réalisé arrondi aux coupures réelles FCFA (25 F)
+    const roundedCogs = roundToCfaCurrency(costOfGoodsSold, 25)
+    const rawProfit = totalSalesCa - (costOfGoodsSold > 0 ? roundedCogs : totalStockPurchases) - totalGeneralExpenses
+    const realProfit = rawProfit === 0 ? 0 : Math.sign(rawProfit) * roundToCfaCurrency(Math.abs(rawProfit), 25)
     const profitMarginPercent = totalSalesCa > 0 ? Math.round((realProfit / totalSalesCa) * 100) : 0
 
-    // ── Valorisation Actuelle du Stock en Magasin ──
-    let totalStockPurchaseValue = 0  // Valeur d'Achat du stock immobilisé
-    let totalStockSalesValue = 0     // Valeur Marchande de Revente du stock
-    let totalUnitsInStock = 0        // Nombre total d'unités physiques en magasin
+    // ── Valorisation Actuelle du Stock en Magasin (arrondie aux pièces FCFA 25 F) ──
+    let rawStockPurchaseValue = 0  // Valeur d'Achat du stock immobilisé
+    let rawStockSalesValue = 0     // Valeur Marchande de Revente du stock
+    let totalUnitsInStock = 0      // Nombre total d'unités physiques en magasin
 
     products.forEach(p => {
       const stockQty = Math.max(0, p.current_stock ?? p.initial_stock ?? 0)
       if (stockQty > 0 && stockQty < 999900 && !p.is_unlimited) {
         totalUnitsInStock += stockQty
-        totalStockPurchaseValue += getItemPurchaseValue(p as any)
-        totalStockSalesValue += stockQty * (p.unit_price || 0)
+        rawStockPurchaseValue += getItemPurchaseValue(p as any)
+        rawStockSalesValue += stockQty * (p.unit_price || 0)
       }
     })
 
+    const totalStockPurchaseValue = roundToCfaCurrency(rawStockPurchaseValue, 25)
+    const totalStockSalesValue = roundToCfaCurrency(rawStockSalesValue, 25)
     const expectedStockProfit = Math.max(0, totalStockSalesValue - totalStockPurchaseValue)
 
     // Dettes clients totales non soldées (toute période confondue, réconciliées FIFO, hors dettes fournisseurs)
