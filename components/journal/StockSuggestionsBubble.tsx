@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { formatPrice } from '@/lib/penUtils'
-import { Sparkles, Package, Tag, SlidersHorizontal } from 'lucide-react'
+import { Package, Tag, SlidersHorizontal } from 'lucide-react'
 import { audioFeedback } from '@/lib/audioFeedback'
 
 export interface StockSuggestionItem {
@@ -48,11 +48,11 @@ export const StockSuggestionsBubble: React.FC<StockSuggestionsBubbleProps> = ({
   return (
     <div className="absolute bottom-full left-2 sm:left-6 mb-2.5 z-40 bg-[#fffdfa] border border-amber-300 shadow-[0_12px_32px_-4px_rgba(120,53,15,0.18)] rounded-2xl p-2.5 sm:p-3 max-w-2xl w-[92vw] md:w-auto animate-in fade-in slide-in-from-bottom-2 duration-150 select-none">
       <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-amber-200/80 mb-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-950 uppercase tracking-wide">
-          <Sparkles className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-          <span>Articles du Stock ({suggestions.length})</span>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+          <Package className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" strokeWidth={1.75} />
+          <span>Articles du stock ({suggestions.length})</span>
         </div>
-        <span className="text-[10px] font-mono text-amber-800/80 hidden sm:inline">
+        <span className="text-[10px] font-mono text-stone-500 hidden sm:inline">
           Sélectionnez un conditionnement en 1 clic
         </span>
       </div>

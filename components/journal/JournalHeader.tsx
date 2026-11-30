@@ -7,7 +7,7 @@ import {
   WifiOff, 
   RefreshCw, 
   Settings, 
-  Sparkles, 
+  MessageSquareText, 
   BookText, 
   ScanLine, 
   Calculator,
@@ -214,10 +214,10 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenBoutiqueAssistant}
-                className="p-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition-colors shadow-2xs cursor-pointer active:scale-[0.97]"
-                title="Assistant IA Boutique"
+                className="p-1.5 rounded-lg bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 transition-colors shadow-2xs cursor-pointer active:scale-[0.97]"
+                title="Conseiller boutique"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <MessageSquareText className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
             )}
 
@@ -225,10 +225,10 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenBarcodeScanner}
-                className="p-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 transition-colors shadow-2xs"
+                className="p-1.5 rounded-lg bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 transition-colors shadow-2xs cursor-pointer active:scale-[0.97]"
                 title="Scanner un code-barres"
               >
-                <ScanLine className="w-3.5 h-3.5" />
+                <ScanLine className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
             )}
 
@@ -236,10 +236,10 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenSyscohada}
-                className="p-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition-colors shadow-2xs"
+                className="p-1.5 rounded-lg bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 transition-colors shadow-2xs cursor-pointer active:scale-[0.97]"
                 title="Comptabilité SYSCOHADA"
               >
-                <BookText className="w-3.5 h-3.5" />
+                <BookText className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
             )}
           </div>
@@ -249,10 +249,10 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="p-1 sm:p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 transition-colors shadow-2xs"
+              className="p-1.5 rounded-lg bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 transition-colors shadow-2xs cursor-pointer active:scale-[0.97]"
               title="Paramètres"
             >
-              <Settings className="w-3.5 h-3.5" />
+              <Settings className="w-3.5 h-3.5" strokeWidth={1.75} />
             </button>
           )}
 
@@ -314,9 +314,9 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
                       className="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-100 active:scale-[0.97] text-gray-950 font-bold flex items-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <div className="w-6 h-6 rounded-lg bg-amber-200/80 flex items-center justify-center flex-shrink-0 text-amber-900">
-                        <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <MessageSquareText className="w-3.5 h-3.5" strokeWidth={1.75} />
                       </div>
-                      <span>Assistant IA Boutique</span>
+                      <span>Conseiller boutique</span>
                     </button>
                   )}
 
@@ -368,10 +368,10 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className="hidden md:flex px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold border border-rose-300 transition-colors shadow-2xs items-center gap-1"
+              className="hidden md:flex px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold border border-rose-200 transition-colors shadow-2xs items-center gap-1 cursor-pointer active:scale-[0.97]"
               title="Se déconnecter"
             >
-              <LogOut className="w-3 h-3" />
+              <LogOut className="w-3 h-3" strokeWidth={1.75} />
               <span>Quitter</span>
             </button>
           )}

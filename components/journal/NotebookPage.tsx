@@ -370,7 +370,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                       }`}>
                         <span className="flex items-center gap-2 font-handwritten text-base sm:text-lg">
                           <Coins className="w-5 h-5 text-white" />
-                          <span>SOLDE NET DU JOUR</span>
+                          <span>Solde net du jour</span>
                         </span>
                         <span className="font-mono font-semibold text-base sm:text-lg tabular-nums">
                           {dayNet >= 0 ? `+${formatPrice(dayNet)}` : `-${formatPrice(Math.abs(dayNet))}`}
@@ -707,7 +707,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                   <div className="flex items-center justify-between border-b border-amber-300/80 pb-1 font-handwritten font-semibold text-amber-950 text-xs sm:text-sm">
                     <div className="flex items-center gap-1.5">
                       <Ruler className="w-4 h-4 text-amber-900" />
-                      <span className="tracking-wide uppercase">Bilan de Caisse du Jour</span>
+                      <span>Bilan de caisse du jour</span>
                     </div>
                     <span className="font-mono text-[11px] text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded-full font-bold">
                       {allDaySales.length} opération(s)
@@ -748,7 +748,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                     }`}>
                       <span className="flex items-center gap-1.5 font-handwritten sm:text-base">
                         <Coins className="w-4 h-4 text-emerald-800 flex-shrink-0" />
-                        <span>SOLDE NET DU JOUR</span>
+                        <span>Solde net du jour</span>
                       </span>
                       <span className="font-mono font-semibold text-sm sm:text-base tabular-nums">
                         {dayNet >= 0 ? `+${formatPrice(dayNet)}` : `-${formatPrice(Math.abs(dayNet))}`}
