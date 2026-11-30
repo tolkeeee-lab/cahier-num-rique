@@ -33,6 +33,7 @@ export interface RealValueCalculatorModalProps {
     wholesale_price?: number
     half_package_price?: number
     quarter_package_price?: number
+    eighth_package_price?: number
     lot_quantity?: number
     lot_price?: number
   }) => Promise<void> | void
@@ -50,8 +51,8 @@ export function RealValueCalculatorModal({
   const [unitSalePriceInput, setUnitSalePriceInput] = useState<string>('')
   const [currentStockInput, setCurrentStockInput] = useState<string>('0')
 
-  // Paliers personnalisés par l'utilisateur
-  const [customTierPrices, setCustomTierPrices] = useState<Record<string, number>>({})
+  // Paliers personnalisés par l'utilisateur (stockés en string pour permettre d'effacer et retaper librement)
+  const [customTierPrices, setCustomTierPrices] = useState<Record<string, string>>({})
   const [showTiersAccordion, setShowTiersAccordion] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
@@ -72,11 +73,12 @@ export function RealValueCalculatorModal({
     setCartonCostInput(initialCartonCost ? String(initialCartonCost) : '')
 
     // Paliers existants
-    const existing: Record<string, number> = {}
-    if (product?.wholesale_price) existing.carton = product.wholesale_price
-    if (product?.half_package_price) existing.half = product.half_package_price
-    if (product?.quarter_package_price) existing.quarter = product.quarter_package_price
-    if (product?.lot_price) existing.lot3 = product.lot_price
+    const existing: Record<string, string> = {}
+    if (product?.wholesale_price) existing.carton = String(product.wholesale_price)
+    if (product?.half_package_price) existing.half = String(product.half_package_price)
+    if (product?.quarter_package_price) existing.quarter = String(product.quarter_package_price)
+    if ((product as any)?.eighth_package_price) existing.lot6 = String((product as any).eighth_package_price)
+    if (product?.lot_price) existing.lot3 = String(product.lot_price)
     setCustomTierPrices(existing)
   }, [isOpen, product])
 
@@ -98,18 +100,20 @@ export function RealValueCalculatorModal({
   // Paliers fusionnés avec les surcharges de l'utilisateur + vérification stricte de dégressivité
   const activeTiers: InfallibleTier[] = useMemo(() => {
     const merged = autoTiers.map(tier => {
-      const customPrice = customTierPrices[tier.id]
-      if (customPrice && customPrice > 0) {
+      const hasCustom = Object.prototype.hasOwnProperty.call(customTierPrices, tier.id)
+      if (hasCustom) {
+        const rawStr = customTierPrices[tier.id]
+        const customPrice = rawStr === '' ? 0 : (parseFloat(rawStr) || 0)
         const profit = customPrice - tier.realCost
-        const unitEq = Math.round(customPrice / tier.pieces)
+        const unitEq = tier.pieces > 0 ? Math.round(customPrice / tier.pieces) : 0
         return {
           ...tier,
           suggestedPrice: customPrice,
           netProfit: profit,
           marginPercent: customPrice > 0 ? Math.round((profit / customPrice) * 100) : 0,
           unitEquivalentPrice: unitEq,
-          isLoss: customPrice < tier.realCost,
-          isInconsistent: unitEq > unitSalePrice,
+          isLoss: customPrice > 0 && customPrice < tier.realCost,
+          isInconsistent: customPrice > 0 && unitEq > unitSalePrice,
         }
       }
       return tier
@@ -133,10 +137,12 @@ export function RealValueCalculatorModal({
   if (!isOpen) return null
 
   const handleTierPriceChange = (tierId: string, val: string) => {
-    const num = parseFloat(val) || 0
+    if (tierId === 'detail') {
+      setUnitSalePriceInput(val)
+    }
     setCustomTierPrices(prev => ({
       ...prev,
-      [tierId]: num,
+      [tierId]: val,
     }))
   }
 
@@ -153,17 +159,21 @@ export function RealValueCalculatorModal({
         const cartonTier = activeTiers.find(t => t.id === 'carton')
         const halfTier = activeTiers.find(t => t.id === 'half')
         const quarterTier = activeTiers.find(t => t.id === 'quarter')
+        const lot6Tier = activeTiers.find(t => t.id === 'lot6')
         const lot3Tier = activeTiers.find(t => t.id === 'lot3')
+        const detailTier = activeTiers.find(t => t.id === 'detail')
+        const finalUnitPrice = (detailTier?.suggestedPrice && detailTier.suggestedPrice > 0) ? detailTier.suggestedPrice : unitSalePrice
 
         await onSaveProduct({
           multiplier,
           unit_cost: valuation.unitCost,
           package_cost: cartonCost,
-          unit_price: unitSalePrice,
+          unit_price: finalUnitPrice,
           current_stock: currentStock,
           wholesale_price: cartonTier?.suggestedPrice,
           half_package_price: halfTier?.suggestedPrice,
           quarter_package_price: quarterTier?.suggestedPrice,
+          eighth_package_price: lot6Tier?.suggestedPrice,
           lot_quantity: lot3Tier ? 3 : undefined,
           lot_price: lot3Tier?.suggestedPrice,
         })
@@ -486,7 +496,11 @@ export function RealValueCalculatorModal({
                           <input
                             type="number"
                             step="25"
-                            value={tier.suggestedPrice || ''}
+                            value={
+                              Object.prototype.hasOwnProperty.call(customTierPrices, tier.id)
+                                ? customTierPrices[tier.id]
+                                : (tier.suggestedPrice || '')
+                            }
                             onChange={(e) => handleTierPriceChange(tier.id, e.target.value)}
                             className="w-full pl-2 pr-7 py-1 bg-white border border-amber-300 rounded-lg text-xs font-mono font-semibold text-amber-950 tabular-nums focus:outline-none focus:border-amber-500 shadow-inner text-right"
                           />
