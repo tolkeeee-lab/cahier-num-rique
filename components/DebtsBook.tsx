@@ -499,7 +499,7 @@ export function DebtsBook({
             const key = `${debt.debt_type === 'supplier' ? 'supplier' : 'client'}:${(debt.client_name || '').trim().toLowerCase()}`
             return (
               <DebtItemCard
-                key={debt.id}
+                key={key}
                 debt={debt}
                 shopName={shopName}
                 history={historyByKey.get(key) || []}

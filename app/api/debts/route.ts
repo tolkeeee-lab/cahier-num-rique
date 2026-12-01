@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
             const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid + initialDownPayments)
 
             return {
-              id: supplierDebts[0]?.id || randomUUID(),
+              id: supplierDebts[0]?.id || `supplier:${lowerName}`,
               name,
               amount: totalAmountOwed,
               paid: legacyPaid + salesPaid,
@@ -131,7 +131,7 @@ export async function GET(request: NextRequest) {
           const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid + initialDownPayments)
 
           return {
-            id: clientDebts[0]?.id || randomUUID(),
+            id: clientDebts[0]?.id || `client:${lowerName}`,
             client_name: name,
             amount_owed: totalAmountOwed,
             paid_amount: legacyPaid + salesPaid,
@@ -174,7 +174,7 @@ export async function GET(request: NextRequest) {
           const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid + suppInitialDownPayments)
 
           return {
-            id: supplierDebts[0]?.id || randomUUID(),
+            id: supplierDebts[0]?.id || `supplier:${lowerName}`,
             client_name: name,
             amount_owed: totalAmountOwed,
             paid_amount: legacyPaid + salesPaid,
