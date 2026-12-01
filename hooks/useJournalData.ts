@@ -75,7 +75,7 @@ export function reconcileDebts(salesList: Sale[]): Sale[] {
     safeTimestamp(a.created_at || a.date) - safeTimestamp(b.created_at || b.date)
   )
 
-  const updatedSalesMap = new Map<string, { debt: number; status: 'paid' | 'debt' }>()
+  const updatedSalesMap = new Map<string, { debt: number; initialDebt: number; status: 'paid' | 'debt' }>()
 
   for (const s of sortedOldestFirst) {
     if (s.status === 'crossed_out') continue
@@ -87,21 +87,22 @@ export function reconcileDebts(salesList: Sale[]): Sale[] {
 
     if (isSupp) {
       const availableRepay = remainingSuppRepay.get(name) || 0
-      const currentDebt = Number(s.debt ?? s.total ?? 0)
-      if (currentDebt > 0) {
-        const deduction = Math.min(currentDebt, availableRepay)
-        const newDebt = Math.max(0, currentDebt - deduction)
+      // Idempotence : toujours repartir de la dette initiale avant déduction FIFO
+      const baseDebt = Number((s as any)._initial_debt ?? s.debt ?? s.total ?? 0)
+      if (baseDebt > 0) {
+        const deduction = Math.min(baseDebt, availableRepay)
+        const newDebt = Math.max(0, baseDebt - deduction)
         remainingSuppRepay.set(name, Math.max(0, availableRepay - deduction))
-        updatedSalesMap.set(s.id, { debt: newDebt, status: newDebt <= 0 ? 'paid' : 'debt' })
+        updatedSalesMap.set(s.id, { debt: newDebt, initialDebt: baseDebt, status: newDebt <= 0 ? 'paid' : 'debt' })
       }
     } else if (isClientCredit) {
       const availableRepay = remainingClientRepay.get(name) || 0
-      const currentDebt = Number(s.debt ?? s.total ?? 0)
-      if (currentDebt > 0) {
-        const deduction = Math.min(currentDebt, availableRepay)
-        const newDebt = Math.max(0, currentDebt - deduction)
+      const baseDebt = Number((s as any)._initial_debt ?? s.debt ?? s.total ?? 0)
+      if (baseDebt > 0) {
+        const deduction = Math.min(baseDebt, availableRepay)
+        const newDebt = Math.max(0, baseDebt - deduction)
         remainingClientRepay.set(name, Math.max(0, availableRepay - deduction))
-        updatedSalesMap.set(s.id, { debt: newDebt, status: newDebt <= 0 ? 'paid' : 'debt' })
+        updatedSalesMap.set(s.id, { debt: newDebt, initialDebt: baseDebt, status: newDebt <= 0 ? 'paid' : 'debt' })
       }
     }
   }
@@ -113,7 +114,8 @@ export function reconcileDebts(salesList: Sale[]): Sale[] {
         ...s,
         debt: update.debt,
         status: update.status,
-      }
+        _initial_debt: update.initialDebt,
+      } as Sale
     }
     return s
   })

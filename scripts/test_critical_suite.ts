@@ -185,6 +185,17 @@ assert(parseTextLocally('3 bonbon', 'blue', bonbonCatalog).total_facture === 50,
 assert(parseTextLocally('4 bonbon', 'blue', bonbonCatalog).total_facture === 75, '« 4 bonbon » = 75 F exact (1 lot de 3 + 1 pièce)')
 assert(parseTextLocally('6 bonbon', 'blue', bonbonCatalog).total_facture === 100, '« 6 bonbon » = 100 F exact (2 lots de 3)')
 
+// ── TEST 9 : Idempotence de reconcileDebts (ne jamais soustraire un règlement deux fois) ──
+console.log('\n--- 9. TEST IDEMPOTENCE RECONCILE_DEBTS (ZÉRO DOUBLE DÉDUCTION) ---')
+const dadjeRaw: any[] = [
+  { id: 'd1', client: 'Dadjè', type: 'purchase_credit', pen_color: 'purple', total: 4000, paid: 0, debt: 4000, status: 'debt', date: '2026-11-30', created_at: '2026-11-30T02:34:00Z' },
+  { id: 'd2', client: 'Dadjè', type: 'payment_supplier', pen_color: 'red', total: 1000, paid: 1000, debt: 0, status: 'paid', date: '2026-11-30', created_at: '2026-11-30T02:42:00Z' },
+]
+const once = reconcileDebts(dadjeRaw)
+const twice = reconcileDebts(once)
+assert(once.find(x => x.id === 'd1')?.debt === 3000, '1er appel reconcileDebts : reste 3 000 F sur 4 000 F après 1 000 F réglés')
+assert(twice.find(x => x.id === 'd1')?.debt === 3000, '2e appel reconcileDebts : reste toujours 3 000 F (jamais 2 000 F)')
+
 // ── BILAN ──
 console.log('\n============================================================')
 console.log(`RÉSULTAT : ${passes} réussi(s), ${failures} échec(s)`)

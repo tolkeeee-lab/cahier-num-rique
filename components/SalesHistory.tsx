@@ -350,9 +350,9 @@ export function SalesHistory({
             // Total des rentrées de caisse du jour
             const totalCashIn = salesCashTotal + repaymentsReceivedTotal
 
-            // 4. Dépenses diverses réglées
+            // 4. Dépenses diverses réglées (hors règlements fournisseurs, déjà comptés à l'étape 6)
             const expensesTotal = validDateSales
-              .filter(s => s.pen_color === 'red' || s.type === 'cash_out' || (s.type === 'cash_adjustment' && ((s.notes || '').toLowerCase().includes('retrait') || s.pen_color === 'red')))
+              .filter(s => s.type !== 'payment_supplier' && (s.pen_color === 'red' || s.type === 'cash_out' || (s.type === 'cash_adjustment' && ((s.notes || '').toLowerCase().includes('retrait') || s.pen_color === 'red'))))
               .reduce((sum, s) => sum + Number(s.total || s.paid || 0), 0)
 
             // 5. Achats stock au comptant
