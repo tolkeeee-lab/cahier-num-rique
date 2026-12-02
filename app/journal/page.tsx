@@ -1,36 +1,46 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
+import dynamic from 'next/dynamic'
 
-// ── Composants ────────────────────────────────────────────────────────────────
-import { DebtsBook } from '@/components/DebtsBook'
-import { AnalyticsDashboard } from '@/components/AnalyticsDashboard'
-import { ShoppingListManager } from '@/components/ShoppingListManager'
-import { RequestedProductsManager } from '@/components/RequestedProductsManager'
-import { AuthScreen } from '@/components/AuthScreen'
-import { StockManager } from '@/components/StockManager'
-import { SettingsManager } from '@/components/SettingsManager'
-import { ParticulierDashboard } from '@/components/ParticulierDashboard'
-import { SalesHistory } from '@/components/SalesHistory'
+// ── Composants chargés à la demande (allège massivement le 1er chargement mobile) ──
+const TabSkeleton = () => (
+  <div className="p-4 space-y-3 animate-pulse">
+    <div className="h-20 rounded-xl bg-[#f3ecda] border border-[#e2d6be]" />
+    <div className="h-32 rounded-xl bg-[#f3ecda] border border-[#e2d6be]" />
+  </div>
+)
+
+const DebtsBook = dynamic(() => import('@/components/DebtsBook').then((m) => m.DebtsBook), { ssr: false, loading: TabSkeleton })
+const AnalyticsDashboard = dynamic(() => import('@/components/AnalyticsDashboard').then((m) => m.AnalyticsDashboard), { ssr: false, loading: TabSkeleton })
+const ShoppingListManager = dynamic(() => import('@/components/ShoppingListManager').then((m) => m.ShoppingListManager), { ssr: false, loading: TabSkeleton })
+const RequestedProductsManager = dynamic(() => import('@/components/RequestedProductsManager').then((m) => m.RequestedProductsManager), { ssr: false, loading: TabSkeleton })
+const StockManager = dynamic(() => import('@/components/StockManager').then((m) => m.StockManager), { ssr: false, loading: TabSkeleton })
+const SettingsManager = dynamic(() => import('@/components/SettingsManager').then((m) => m.SettingsManager), { ssr: false, loading: TabSkeleton })
+const ParticulierDashboard = dynamic(() => import('@/components/ParticulierDashboard').then((m) => m.ParticulierDashboard), { ssr: false, loading: TabSkeleton })
+const SalesHistory = dynamic(() => import('@/components/SalesHistory').then((m) => m.SalesHistory), { ssr: false, loading: TabSkeleton })
+const AuthScreen = dynamic(() => import('@/components/AuthScreen').then((m) => m.AuthScreen), { ssr: false })
 
 import { JournalHeader } from '@/components/journal/JournalHeader'
 import { JournalTabs, JournalTab } from '@/components/journal/JournalTabs'
 import { NotebookToolbar } from '@/components/journal/NotebookToolbar'
 import { NotebookPage } from '@/components/journal/NotebookPage'
-import { NotebookModals } from '@/components/journal/NotebookModals'
-import { NewShopModal } from '@/components/journal/NewShopModal'
-import { CashAdjustmentModal } from '@/components/journal/CashAdjustmentModal'
 import { JournalPostIt } from '@/components/journal/JournalPostIt'
 import { StockSuggestionsBubble, StockSuggestionItem, SelectedTierPayload } from '@/components/journal/StockSuggestionsBubble'
-import { TactileSaleSheet } from '@/components/journal/TactileSaleSheet'
-import { TactileMenuModal } from '@/components/journal/TactileMenuModal'
 import { AddToExistingSaleBar } from '@/components/journal/AddToExistingSaleBar'
-import { StockWizardModal } from '@/components/journal/StockWizardModal'
-import { StockConfirmationModal } from '@/components/journal/StockConfirmationModal'
-import { PriceChangeDialog } from '@/components/journal/PriceChangeDialog'
-import { EditSaleModal } from '@/components/journal/EditSaleModal'
-import { ReceiptShareModal } from '@/components/sales/ReceiptShareModal'
 import { QuickCashierReceiptBanner } from '@/components/journal/QuickCashierReceiptBanner'
+
+// Modales secondaires chargées uniquement à l'ouverture
+const NotebookModals = dynamic(() => import('@/components/journal/NotebookModals').then((m) => m.NotebookModals), { ssr: false })
+const NewShopModal = dynamic(() => import('@/components/journal/NewShopModal').then((m) => m.NewShopModal), { ssr: false })
+const CashAdjustmentModal = dynamic(() => import('@/components/journal/CashAdjustmentModal').then((m) => m.CashAdjustmentModal), { ssr: false })
+const TactileSaleSheet = dynamic(() => import('@/components/journal/TactileSaleSheet').then((m) => m.TactileSaleSheet), { ssr: false })
+const TactileMenuModal = dynamic(() => import('@/components/journal/TactileMenuModal').then((m) => m.TactileMenuModal), { ssr: false })
+const StockWizardModal = dynamic(() => import('@/components/journal/StockWizardModal').then((m) => m.StockWizardModal), { ssr: false })
+const StockConfirmationModal = dynamic(() => import('@/components/journal/StockConfirmationModal').then((m) => m.StockConfirmationModal), { ssr: false })
+const PriceChangeDialog = dynamic(() => import('@/components/journal/PriceChangeDialog').then((m) => m.PriceChangeDialog), { ssr: false })
+const EditSaleModal = dynamic(() => import('@/components/journal/EditSaleModal').then((m) => m.EditSaleModal), { ssr: false })
+const ReceiptShareModal = dynamic(() => import('@/components/sales/ReceiptShareModal').then((m) => m.ReceiptShareModal), { ssr: false })
 
 // ── Hooks ─────────────────────────────────────────────────────────────────────
 import { useShopManager } from '@/hooks/useShopManager'

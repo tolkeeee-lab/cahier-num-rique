@@ -1,11 +1,13 @@
 'use client'
 
 import React from 'react'
-import BoutiqueAssistantModal from '@/components/BoutiqueAssistantModal'
-import { CashClosingModal } from '@/components/CashClosingModal'
-import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
-import { SyscohadaModal } from '@/components/SyscohadaModal'
-import { ReceiptPrinterModal } from '@/components/ReceiptPrinterModal'
+import dynamic from 'next/dynamic'
+
+const BoutiqueAssistantModal = dynamic(() => import('@/components/BoutiqueAssistantModal'), { ssr: false })
+const CashClosingModal = dynamic(() => import('@/components/CashClosingModal').then((m) => m.CashClosingModal), { ssr: false })
+const BarcodeScannerModal = dynamic(() => import('@/components/BarcodeScannerModal').then((m) => m.BarcodeScannerModal), { ssr: false })
+const SyscohadaModal = dynamic(() => import('@/components/SyscohadaModal').then((m) => m.SyscohadaModal), { ssr: false })
+const ReceiptPrinterModal = dynamic(() => import('@/components/ReceiptPrinterModal').then((m) => m.ReceiptPrinterModal), { ssr: false })
 
 interface NotebookModalsProps {
   showAssistantModal: boolean

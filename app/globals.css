@@ -20,11 +20,21 @@
 }
 
 body {
-  background: radial-gradient(circle at center, #231d1a 0%, #141210 100%);
+  background-color: #faf5e8;
   font-family: var(--font-inter), sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :root {

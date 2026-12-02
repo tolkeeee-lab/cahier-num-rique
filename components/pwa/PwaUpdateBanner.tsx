@@ -20,31 +20,25 @@ export function PwaUpdateBanner() {
   const waitingWorkerRef = useRef<ServiceWorker | null>(null)
   const refreshingRef = useRef(false)
 
-  const checkServerVersion = useCallback(async () => {
-    if (typeof window === 'undefined' || !navigator.onLine) return
-    if (!CLIENT_BUILD_ID || CLIENT_BUILD_ID === 'dev') return
-    try {
-      const res = await fetch(`/api/version?t=${Date.now()}`, { cache: 'no-store' })
-      if (!res.ok) return
-      const data = await res.json()
-      if (data?.buildId && data.buildId !== 'dev' && data.buildId !== CLIENT_BUILD_ID) {
-        setUpdateAvailable(true)
-        setDismissed(false)
-        // Demander au navigateur de vérifier /sw.js en parallèle
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.getRegistration().then((reg) => reg?.update().catch(() => {}))
-        }
-      }
-    } catch {
-      // Silencieux en mode hors-ligne
+  const isUserActivelyTyping = () => {
+    if (typeof document === 'undefined') return false
+    const el = document.activeElement as HTMLElement | null
+    if (!el) return false
+    const tag = el.tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) {
+      return true
     }
-  }, [])
+    return false
+  }
 
-  const applyUpdate = useCallback(async () => {
+  const applyUpdate = useCallback(async (targetBuildId?: string) => {
     if (refreshingRef.current) return
     setIsUpdating(true)
 
     try {
+      if (targetBuildId && typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('pwa_auto_updated_build', targetBuildId)
+      }
       // 1. Purger tous les caches HTTP/SW (les ventes/stock dans IndexedDB restent 100 % intacts)
       if (typeof caches !== 'undefined') {
         const keys = await caches.keys()
@@ -64,6 +58,37 @@ export function PwaUpdateBanner() {
     refreshingRef.current = true
     window.location.reload()
   }, [])
+
+  const checkServerVersion = useCallback(async () => {
+    if (typeof window === 'undefined' || !navigator.onLine) return
+    if (!CLIENT_BUILD_ID || CLIENT_BUILD_ID === 'dev') return
+    try {
+      const res = await fetch(`/api/version?t=${Date.now()}`, { cache: 'no-store' })
+      if (!res.ok) return
+      const data = await res.json()
+      const remoteBuild = data?.buildId
+      if (remoteBuild && remoteBuild !== 'dev' && remoteBuild !== CLIENT_BUILD_ID) {
+        const alreadyTried =
+          typeof sessionStorage !== 'undefined' &&
+          sessionStorage.getItem('pwa_auto_updated_build') === remoteBuild
+
+        // Mise à jour automatique silencieuse si l'utilisateur n'est pas en train de saisir
+        if (!alreadyTried && !isUserActivelyTyping()) {
+          await applyUpdate(remoteBuild)
+          return
+        }
+
+        setUpdateAvailable(true)
+        setDismissed(false)
+        // Demander au navigateur de vérifier /sw.js en parallèle
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistration().then((reg) => reg?.update().catch(() => {}))
+        }
+      }
+    } catch {
+      // Silencieux en mode hors-ligne
+    }
+  }, [applyUpdate])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -132,7 +157,7 @@ export function PwaUpdateBanner() {
     }
     window.addEventListener('online', handleOnline)
 
-    const updateInterval = setInterval(runAllChecks, 5 * 60 * 1000)
+    const updateInterval = setInterval(runAllChecks, 2 * 60 * 1000)
 
     return () => {
       if (hasSW) {
@@ -175,7 +200,7 @@ export function PwaUpdateBanner() {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={applyUpdate}
+            onClick={() => applyUpdate()}
             disabled={isUpdating}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-900 text-white font-medium text-xs rounded-xl shadow-sm cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
           >

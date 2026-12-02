@@ -56,7 +56,7 @@ for (const comp of componentFiles) {
   const basename = path.basename(comp, path.extname(comp))
   const isImported = allFileContents.some(({ path: filePath, content }) => {
     if (filePath === comp) return false
-    const regexFrom = new RegExp(`from\\s+['"][^'"]*\\/${basename}['"]`, 'i')
+    const regexFrom = new RegExp(`(?:from\\s+|import\\(\\s*)['"][^'"]*\\/${basename}['"]`, 'i')
     const regexNamed = new RegExp(`\\b${basename}\\b`)
     return regexFrom.test(content) || (basename.endsWith('Modal') || basename.endsWith('Widget') || basename.endsWith('Card') || basename.endsWith('Bar') ? regexNamed.test(content) : false)
   })
