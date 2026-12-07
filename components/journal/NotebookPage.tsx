@@ -66,27 +66,24 @@ function formatLongDateFr(dateStr?: string): string {
   }
 }
 
-function getBadgeClass(penId: string, type?: string) {
-  if (type === 'client_request') return 'bg-[#1f1a15] text-[#f5e272] border-[#1f1a15]'
+function getPenInkClass(penId: string) {
   switch (penId) {
-    case 'red':    return 'bg-[#1f1a15] text-[#f6a6c1] border-[#1f1a15]'
-    case 'green':  return 'bg-[#1f1a15] text-[#92e6c0] border-[#1f1a15]'
-    case 'purple': return 'bg-[#1f1a15] text-[#d6b4fc] border-[#1f1a15]'
-    case 'yellow': return 'bg-[#1f1a15] text-[#f5e272] border-[#1f1a15]'
-    default:       return 'bg-[#1f1a15] text-[#8ec5f8] border-[#1f1a15]'
+    case 'red':    return 'ink-red'
+    case 'green':  return 'ink-green'
+    case 'purple': return 'ink-purple'
+    case 'yellow': return 'ink-yellow'
+    default:       return 'ink-blue'
   }
 }
 
-function getKraftRowClass(penId: string, type?: string) {
-  if (type === 'client_request') return 'stabilo-yellow'
-  if (type === 'payment_supplier') return 'stabilo-pink'
-  if (type === 'payment_client') return 'stabilo-mint'
+function getBadgeClass(penId: string, type?: string) {
+  if (type === 'client_request') return 'bg-amber-100/95 text-amber-950 border-amber-300 shadow-2xs font-semibold'
   switch (penId) {
-    case 'red':    return 'stabilo-pink'
-    case 'green':  return 'stabilo-mint'
-    case 'purple': return 'stabilo-violet'
-    case 'yellow': return 'stabilo-peach'
-    default:       return 'stabilo-sky'
+    case 'red':    return 'bg-rose-100/90 text-rose-800 border-rose-300'
+    case 'green':  return 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
+    case 'purple': return 'bg-fuchsia-100/90 text-fuchsia-800 border-fuchsia-300'
+    case 'yellow': return 'bg-amber-100/90 text-amber-800 border-amber-300'
+    default:       return 'bg-blue-100/90 text-blue-800 border-blue-300'
   }
 }
 
@@ -436,6 +433,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                       </div>
                     ) : (
                       dateSales.map((sale) => {
+                        const inkClass = getPenInkClass(sale.pen_color)
                         const isCrossedOut = sale.status === 'crossed_out'
                         const canAddArticle = !isCrossedOut && sale.pen_color === 'blue' && !!onAddArticleToSale
                         const isChangeActive = activeChangeSaleId === sale.id
@@ -445,30 +443,30 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                     return (
                       <div
                         key={sale.id}
-                        className={`relative group px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-lg transition-colors border-[1.5px] ${
+                        className={`relative group p-2 sm:p-2.5 rounded-xl transition-colors border ${
                           isCrossedOut
-                            ? 'opacity-45 bg-[#d5c8ae] border-[#221d17]/40 line-through'
-                            : `${getKraftRowClass(sale.pen_color, sale.type)} border-[#221d17] shadow-[0_2px_0_rgba(34,29,23,0.14)]`
+                            ? 'opacity-40 bg-gray-200/40 border-gray-300 line-through'
+                            : 'bg-white/90 hover:bg-white border-blue-200/70 shadow-2xs hover:shadow-xs'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           {/* Contenu principal */}
                           <div className="flex-grow space-y-0.5 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {/* 1. Tag encre noire nette façon Jadual Kraft */}
-                              <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-[4px] font-mono uppercase font-bold border flex-shrink-0 ${getBadgeClass(sale.pen_color, sale.type)}`}>
+                              {/* 1. Type d'écriture tout devant */}
+                              <span className={`text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border flex-shrink-0 shadow-2xs ${getBadgeClass(sale.pen_color, sale.type)}`}>
                                 {getPenLabel(sale.pen_color, sale.type)}
                               </span>
 
                               {/* 2. Heure propre sans secondes */}
                               {cleanTime && (
-                                <span className="text-[10px] sm:text-[11px] font-mono text-[#1f1a15]/70 font-bold flex-shrink-0">
+                                <span className="text-[10px] sm:text-[11px] font-mono text-gray-400 font-bold flex-shrink-0">
                                   {cleanTime}
                                 </span>
                               )}
 
-                              {/* 3. Texte de l'écriture en encre foncée très lisible */}
-                              <span className="text-xs sm:text-sm font-bold break-words whitespace-normal leading-snug text-[#1f1a15]">
+                              {/* 3. Texte manuscrit de l'écriture */}
+                              <span className={`text-xs sm:text-sm font-bold break-words whitespace-normal leading-snug ${inkClass}`}>
                                 {sale.notes || sale.client}
                               </span>
                             </div>
@@ -497,24 +495,33 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                               </span>
                             ) : (
                               (() => {
+                                let badgeClass = 'bg-gray-100 text-gray-800 border-gray-200'
                                 let prefix = ''
+                                
                                 if (sale.pen_color === 'blue' || sale.type === 'sale' || sale.type === 'cash_in' || sale.type === 'payment_client') {
+                                  // Rentrée d'argent (Vente cash) - Couleur Bleue, avec +
+                                  badgeClass = 'bg-blue-50 text-blue-800 border-blue-200'
                                   prefix = '+'
-                                } else if (sale.pen_color === 'yellow' || sale.type === 'sale_credit' || sale.pen_color === 'purple' || sale.type === 'purchase_credit') {
+                                } else if (sale.pen_color === 'yellow' || sale.type === 'sale_credit') {
+                                  // Vente à crédit - Couleur Jaune/Ambre, SANS SIGNE
+                                  badgeClass = 'bg-amber-50 text-amber-800 border-amber-200'
                                   prefix = ''
-                                } else if (
-                                  sale.pen_color === 'red' ||
-                                  sale.type === 'cash_out' ||
-                                  sale.type === 'payment_supplier' ||
-                                  sale.pen_color === 'green' ||
-                                  sale.type === 'purchase_cash' ||
-                                  (sale.type === 'cash_adjustment' && ((sale.notes || '').toLowerCase().includes('retrait') || sale.pen_color === 'red'))
-                                ) {
+                                } else if (sale.pen_color === 'red' || sale.type === 'cash_out' || sale.type === 'payment_supplier' || (sale.type === 'cash_adjustment' && ((sale.notes || '').toLowerCase().includes('retrait') || sale.pen_color === 'red'))) {
+                                  // Sortie d'argent (Dépense) - Couleur Rouge, avec -
+                                  badgeClass = 'bg-rose-50 text-rose-800 border-rose-200'
                                   prefix = '-'
+                                } else if (sale.pen_color === 'green' || sale.type === 'purchase_cash') {
+                                  // Achat Stock Cash - Couleur Verte, avec - (car l'argent sort)
+                                  badgeClass = 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  prefix = '-'
+                                } else if (sale.pen_color === 'purple' || sale.type === 'purchase_credit') {
+                                  // Achat Crédit - Couleur Violette, SANS SIGNE
+                                  badgeClass = 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200'
+                                  prefix = ''
                                 }
 
                                 return (
-                                  <span className="text-xs sm:text-sm font-bold px-2 py-0.5 rounded-[4px] font-mono tabular-nums bg-[#1f1a15] text-[#f5efe0] border border-[#1f1a15]">
+                                  <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-lg font-mono tabular-nums border ${badgeClass}`}>
                                     {prefix}{formatPrice(sale.total)}
                                   </span>
                                 )

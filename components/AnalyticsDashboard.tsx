@@ -127,7 +127,7 @@ export function AnalyticsDashboard({
   const [viewMode, setViewMode] = useState<'accounting' | 'products'>('accounting')
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto paper-grid font-sans p-3 sm:p-5 md:p-6 space-y-4">
+    <div className="flex-1 flex flex-col h-full overflow-y-auto bg-[#faf5e8] font-sans p-3 sm:p-5 md:p-6 space-y-4">
       {/* Barre supérieure d'actions et de personnalisation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-stone-200 rounded-2xl p-4 shadow-xs">
         <div>

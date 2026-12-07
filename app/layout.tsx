@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Inter, Itim, JetBrains_Mono, Newsreader } from 'next/font/google'
+import { Inter, Itim, JetBrains_Mono } from 'next/font/google'
 import Script from 'next/script'
 import './globals.css'
 
@@ -17,12 +17,6 @@ const itim = Itim({
 const jetbrains = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-mono',
-})
-
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-serif',
 })
 
 export const viewport = {
@@ -69,8 +63,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="fr" suppressHydrationWarning className={`${inter.variable} ${itim.variable} ${jetbrains.variable} ${newsreader.variable}`}>
-      <body suppressHydrationWarning className="font-sans antialiased bg-[#e2d5bc] text-[#221d17] min-h-screen">
+    <html lang="fr" suppressHydrationWarning className={`${inter.variable} ${itim.variable} ${jetbrains.variable}`}>
+      <body suppressHydrationWarning className="font-sans antialiased bg-[#f5efe0] text-stone-900 min-h-screen">
         <ErrorDiagnosticsProvider>
           <FeatureProvider>
             {children}

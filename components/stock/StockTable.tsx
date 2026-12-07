@@ -62,12 +62,12 @@ export const StockTable: React.FC<StockTableProps> = ({
         return (
           <div
             key={prod.id}
-            className={`bg-[#ebe0ca] hover:bg-[#f2e9d8] transition-colors rounded-xl border-[1.5px] p-3.5 space-y-3 shadow-[0_2px_0_rgba(34,29,23,0.1)] ${
+            className={`bg-[#faf5e8] hover:bg-white/90 transition-colors rounded-xl border p-3.5 space-y-3 ${
               isOutOfStock
-                ? 'border-rose-700'
+                ? 'border-rose-300'
                 : isLow
-                ? 'border-amber-700'
-                : 'border-[#221d17]/75'
+                ? 'border-amber-300'
+                : 'border-[#e2d6be]'
             }`}
           >
             {/* Ligne 1 : Nom + Catégorie | Stepper Stock */}
