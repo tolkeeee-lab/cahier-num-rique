@@ -16,35 +16,40 @@
     letter-spacing: -0.025em;
   }
   .paper-grid {
-    background-color: #f8f5ec;
-    background-image:
-      linear-gradient(to right, rgba(28, 25, 23, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(28, 25, 23, 0.045) 1px, transparent 1px);
-    background-size: 20px 20px;
+    background-color: #e2d5bc;
+    background-image: radial-gradient(rgba(34, 29, 23, 0.22) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .kraft-surface {
+    background-color: #ebe0ca;
+  }
+  .kraft-card {
+    border: 1.5px solid #221d17;
+    box-shadow: 0 2px 0 rgba(34, 29, 23, 0.12);
   }
   .stabilo-yellow {
-    background-color: #fde047;
-    color: #18181b;
+    background-color: #f5e272;
+    color: #1f1a15;
   }
   .stabilo-mint {
-    background-color: #86efac;
-    color: #052e16;
+    background-color: #92e6c0;
+    color: #0e2e20;
   }
   .stabilo-sky {
-    background-color: #93c5fd;
-    color: #172554;
+    background-color: #8ec5f8;
+    color: #10243d;
   }
   .stabilo-pink {
-    background-color: #fda4af;
-    color: #4c0519;
+    background-color: #f6a6c1;
+    color: #3d1020;
   }
   .stabilo-violet {
-    background-color: #d8b4fe;
-    color: #3b0764;
+    background-color: #d6b4fc;
+    color: #2c104d;
   }
   .stabilo-peach {
-    background-color: #fdba74;
-    color: #431407;
+    background-color: #f9b17a;
+    color: #3b1c08;
   }
 }
 
@@ -55,7 +60,7 @@
 }
 
 body {
-  background-color: #faf5e8;
+  background-color: #e2d5bc;
   font-family: var(--font-inter), sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -101,17 +106,25 @@ textarea {
   }
 }
 
-/* Seyes Ivory paper styling */
+/* Kraft dot-grid notebook paper with dashed red margin line (Jadual Kraft aesthetic) */
 .lined-paper {
-  background-color: #fdfaf2;
-  background-image: 
-    /* Vertical red margin line at var(--margin-left) */
-    linear-gradient(to right, transparent var(--margin-left), rgba(225, 29, 72, 0.38) var(--margin-left), rgba(225, 29, 72, 0.38) calc(var(--margin-left) + 2px), transparent calc(var(--margin-left) + 2px)),
-    /* Horizontal blue lines Seyes every var(--line-height) */
-    linear-gradient(to bottom, transparent calc(var(--line-height) - 1px), rgba(14, 165, 233, 0.28) calc(var(--line-height) - 1px), rgba(14, 165, 233, 0.28) var(--line-height), transparent var(--line-height));
-  background-size: 100% 100%, 100% var(--line-height);
+  background-color: #e4d8c0;
+  background-image:
+    /* Dashed vertical red margin line at var(--margin-left) */
+    repeating-linear-gradient(
+      to bottom,
+      rgba(190, 48, 56, 0.55) 0px,
+      rgba(190, 48, 56, 0.55) 5px,
+      transparent 5px,
+      transparent 9px
+    ),
+    /* Subtle dot-grid Kraft paper */
+    radial-gradient(rgba(34, 29, 23, 0.2) 1px, transparent 1px);
+  background-size: 1.5px 100%, 16px 16px;
+  background-position: var(--margin-left) 0, 0 0;
+  background-repeat: no-repeat, repeat;
   background-attachment: local;
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.05);
+  box-shadow: inset 0 0 36px rgba(34, 29, 23, 0.06);
 }
 
 /* Lined text align classes */

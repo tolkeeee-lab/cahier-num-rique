@@ -378,12 +378,12 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
         </div>
       </div>
 
-      {/* Rangée 2 : Bandeau KPI Éditorial sur feuille (façon Jadual, 3 colonnes séparées par un trait fin) */}
-      <div className="grid grid-cols-3 border-t border-stone-900/15 divide-x divide-stone-900/15 -mx-2.5 sm:-mx-4 bg-[#faf8f2]/85">
+      {/* Rangée 2 : Bandeau KPI Éditorial sur papier Kraft (façon Jadual, 3 colonnes séparées par un trait fin encre noire) */}
+      <div className="grid grid-cols-3 border-t border-[#221d17]/25 divide-x divide-[#221d17]/25 -mx-2.5 sm:-mx-4 bg-[#e7dbc4]/80">
         {/* Tiroir Cash */}
         <div className="px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-0">
           <div className="flex items-center justify-between gap-1">
-            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold tracking-tight truncate ${
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-bold tracking-tight truncate border border-[#221d17] ${
               tiroirCaisse < 0 ? 'stabilo-pink' : 'stabilo-mint'
             }`}>
               {labels.tiroirCash}
@@ -392,14 +392,14 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenCashAdjustment}
-                className="text-[9px] font-mono underline text-stone-600 hover:text-stone-950 font-medium cursor-pointer flex-shrink-0"
+                className="text-[9px] font-mono underline text-[#221d17]/75 hover:text-[#221d17] font-semibold cursor-pointer flex-shrink-0"
               >
                 Ajuster
               </button>
             )}
           </div>
-          <div className={`font-editorial text-base sm:text-xl font-semibold tabular-nums leading-tight mt-1 truncate ${
-            tiroirCaisse < 0 ? 'text-rose-800' : 'text-stone-950'
+          <div className={`font-editorial text-base sm:text-xl font-bold tabular-nums leading-tight mt-1 truncate ${
+            tiroirCaisse < 0 ? 'text-rose-900' : 'text-[#1f1a15]'
           }`}>
             {formatPrice(tiroirCaisse)}
           </div>
@@ -408,14 +408,14 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
         {/* Crédits Dehors */}
         <div className="px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-0">
           <div className="flex items-center gap-1">
-            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold tracking-tight truncate ${
-              argentDehors > 0 ? 'stabilo-pink' : 'bg-stone-200/80 text-stone-700'
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-bold tracking-tight truncate border border-[#221d17] ${
+              argentDehors > 0 ? 'stabilo-pink' : 'bg-[#dcd0b5] text-[#221d17]'
             }`}>
               {labels.creditsDehors}
             </span>
           </div>
-          <div className={`font-editorial text-base sm:text-xl font-semibold tabular-nums leading-tight mt-1 truncate ${
-            argentDehors > 0 ? 'text-rose-800' : 'text-stone-700'
+          <div className={`font-editorial text-base sm:text-xl font-bold tabular-nums leading-tight mt-1 truncate ${
+            argentDehors > 0 ? 'text-rose-900' : 'text-[#221d17]/75'
           }`}>
             {formatPrice(argentDehors)}
           </div>
@@ -424,14 +424,14 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
         {/* Nos Dettes */}
         <div className="px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-0">
           <div className="flex items-center gap-1">
-            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold tracking-tight truncate ${
-              nosDettes > 0 ? 'stabilo-violet' : 'bg-stone-200/80 text-stone-700'
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-bold tracking-tight truncate border border-[#221d17] ${
+              nosDettes > 0 ? 'stabilo-violet' : 'bg-[#dcd0b5] text-[#221d17]'
             }`}>
               {labels.nosDettes}
             </span>
           </div>
-          <div className={`font-editorial text-base sm:text-xl font-semibold tabular-nums leading-tight mt-1 truncate ${
-            nosDettes > 0 ? 'text-violet-950' : 'text-stone-700'
+          <div className={`font-editorial text-base sm:text-xl font-bold tabular-nums leading-tight mt-1 truncate ${
+            nosDettes > 0 ? 'text-violet-950' : 'text-[#221d17]/75'
           }`}>
             {formatPrice(nosDettes)}
           </div>

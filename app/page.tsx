@@ -29,10 +29,10 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen paper-grid text-stone-900 font-sans antialiased overflow-x-hidden relative">
-      {/* Ligne de marge rouge continue, comme sur une vraie feuille de cahier */}
+      {/* Ligne de marge rouge pointillée continue, comme sur le cahier Kraft */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-y-0 left-3 sm:left-8 lg:left-12 w-[1.5px] bg-rose-500/45 z-10"
+        className="pointer-events-none fixed inset-y-0 left-3 sm:left-8 lg:left-12 border-l-[1.5px] border-dashed border-rose-700/55 z-10"
       />
 
       {/* Bandeau d'erreur d'invitation — visible si ?auth_error= est présent dans l'URL */}
@@ -54,8 +54,8 @@ export default function LandingPage() {
         </div>
       )}
 
-      {/* Navigation éditoriale */}
-      <header className="relative z-20 border-b border-stone-900/15 bg-[#f8f5ec]/90 backdrop-blur-xs">
+      {/* Navigation éditoriale Kraft */}
+      <header className="relative z-20 border-b border-[#221d17]/20 bg-[#dcd0b5]/90 backdrop-blur-xs">
         <nav className="max-w-6xl mx-auto pl-7 pr-4 sm:pl-14 sm:pr-6 py-3.5 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-md bg-[#064e3b] text-[#fde047] flex items-center justify-center border border-stone-900/20">
@@ -155,50 +155,46 @@ export default function LandingPage() {
                   </span>
                 </div>
 
-                {/* Écritures surlignées */}
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-stone-900/10">
-                    <div className="min-w-0">
-                      <span className="inline-block px-1.5 py-0.5 rounded-[3px] stabilo-sky font-mono text-[9px] font-bold mr-1.5">
+                {/* Écritures en bandeaux Stabilo bordés d'encre noire (façon Jadual Kraft) */}
+                <div className="space-y-1.5 text-xs">
+                  <div className="p-2 rounded-md stabilo-sky border-[1.5px] border-[#221d17] flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-[#8ec5f8] font-mono text-[9px] font-bold">
                         VENTE
                       </span>
-                      <span className="font-handwritten text-sm text-[#1d4ed8]">3 sacs riz 12 000</span>
+                      <span className="font-semibold text-[#1f1a15] truncate">3 sacs riz 12 000</span>
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-stone-900 tabular-nums">+36 000</span>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-white tabular-nums">+36 000</span>
                   </div>
 
-                  {/* Bloc encre foncée actif */}
-                  <div className="p-2.5 rounded-md bg-[#161b2e] text-white space-y-1">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-300">
-                      <span>10:15 · EN COURS</span>
-                      <span className="text-amber-300 font-semibold">4 500 F</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded-[3px] stabilo-peach font-mono text-[9px] font-bold">
+                  <div className="p-2 rounded-md stabilo-peach border-[1.5px] border-[#221d17] flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-[#f9b17a] font-mono text-[9px] font-bold">
                         CARTON
                       </span>
-                      <span className="text-xs font-medium truncate">1 carton Likeur (50 pcs)</span>
+                      <span className="font-semibold text-[#1f1a15] truncate">1 ctn Likeur (50 pcs)</span>
                     </div>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-white tabular-nums">+4 500</span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-stone-900/10">
-                    <div className="min-w-0">
-                      <span className="inline-block px-1.5 py-0.5 rounded-[3px] stabilo-pink font-mono text-[9px] font-bold mr-1.5">
+                  <div className="p-2 rounded-md stabilo-pink border-[1.5px] border-[#221d17] flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-[#f6a6c1] font-mono text-[9px] font-bold">
                         DÉPENSE
                       </span>
-                      <span className="font-handwritten text-sm text-[#e11d48]">Sachets boutique</span>
+                      <span className="font-semibold text-[#1f1a15] truncate">Sachets boutique</span>
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-rose-700 tabular-nums">-2 500</span>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-white tabular-nums">-2 500</span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="inline-block px-1.5 py-0.5 rounded-[3px] stabilo-violet font-mono text-[9px] font-bold mr-1.5">
-                        CRÉDIT
+                  <div className="p-2 rounded-md stabilo-mint border-[1.5px] border-[#221d17] flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-[#92e6c0] font-mono text-[9px] font-bold">
+                        STOCK
                       </span>
-                      <span className="font-handwritten text-sm text-[#701a75]">Grossiste Dadjè</span>
+                      <span className="font-semibold text-[#1f1a15] truncate">Réassort Savon BF</span>
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-violet-900 tabular-nums">4 000</span>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] bg-[#1f1a15] text-white tabular-nums">-8 000</span>
                   </div>
                 </div>
 
@@ -358,7 +354,7 @@ export default function LandingPage() {
       </section>
 
       {/* Bandeau 3 garanties sur traits fins (zéro soupe de cartes) */}
-      <section className="relative z-20 border-y border-stone-900/15 bg-[#faf8f2]/90">
+      <section className="relative z-20 border-y border-[#221d17]/20 bg-[#dcd0b5]/85">
         <div className="max-w-6xl mx-auto pl-7 pr-4 sm:pl-14 sm:pr-6 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-stone-900/15">
           <div className="py-8 md:pr-6 space-y-2">
             <span className="inline-block px-2 py-0.5 rounded-[4px] stabilo-sky font-mono text-[10px] font-bold">
@@ -425,7 +421,7 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-20 border-t border-stone-900/15 bg-[#f8f5ec]/80 py-6 pl-7 pr-4 sm:pl-14 sm:pr-6 text-center text-xs font-mono text-stone-500">
+      <footer className="relative z-20 border-t border-[#221d17]/20 bg-[#dcd0b5]/80 py-6 pl-7 pr-4 sm:pl-14 sm:pr-6 text-center text-xs font-mono text-[#221d17]/75">
         © {new Date().getFullYear()} Cahier Numérique · Conçu pour les commerçants d&apos;Afrique de l&apos;Ouest
       </footer>
     </div>
