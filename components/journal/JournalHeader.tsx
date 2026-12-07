@@ -123,9 +123,9 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
   }
 
   return (
-    <div className="px-2.5 sm:px-3 pt-[max(env(safe-area-inset-top),0.375rem)] pb-1.5 border-b border-dashed border-amber-300/60 select-none bg-[#faf5e8] relative">
-      {/* Rangée 1 : App Bar Ultra-Compacte */}
-      <div className="flex items-center justify-between gap-1.5 h-8 sm:h-9">
+    <div className="px-2.5 sm:px-4 pt-[max(env(safe-area-inset-top),0.5rem)] pb-0 border-b border-stone-900/15 select-none paper-grid relative">
+      {/* Rangée 1 : App Bar Éditoriale */}
+      <div className="flex items-center justify-between gap-1.5 h-8 sm:h-9 pb-1.5">
         {/* Titre & Sélecteur Boutique */}
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white border border-amber-300/80 flex items-center justify-center shadow-xs flex-shrink-0 p-0.5">
@@ -378,67 +378,60 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
         </div>
       </div>
 
-      {/* Rangée 2 : Tiroirs KPI Défilables Horizontalement sur Mobile (et Grille 3 colonnes sur Écran Large) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 font-mono sm:grid sm:grid-cols-3 w-full">
+      {/* Rangée 2 : Bandeau KPI Éditorial sur feuille (façon Jadual, 3 colonnes séparées par un trait fin) */}
+      <div className="grid grid-cols-3 border-t border-stone-900/15 divide-x divide-stone-900/15 -mx-2.5 sm:-mx-4 bg-[#faf8f2]/85">
         {/* Tiroir Cash */}
-        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 relative flex flex-col justify-center border ${
-          tiroirCaisse < 0
-            ? 'bg-rose-50/90 border-rose-300/80'
-            : 'bg-emerald-50/90 border-emerald-300/80'
-        }`}>
-          <div className={`flex items-center justify-between text-[11px] font-medium gap-1.5 ${
-            tiroirCaisse < 0 ? 'text-rose-800' : 'text-emerald-800'
-          }`}>
-            <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${tiroirCaisse < 0 ? 'bg-rose-600' : 'bg-emerald-600'}`} />
-              <span>{labels.tiroirCash}</span>
+        <div className="px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold tracking-tight truncate ${
+              tiroirCaisse < 0 ? 'stabilo-pink' : 'stabilo-mint'
+            }`}>
+              {labels.tiroirCash}
             </span>
             {onOpenCashAdjustment && (
               <button
                 type="button"
                 onClick={onOpenCashAdjustment}
-                className="text-[8px] sm:text-[9px] underline text-emerald-900 font-semibold cursor-pointer flex-shrink-0"
+                className="text-[9px] font-mono underline text-stone-600 hover:text-stone-950 font-medium cursor-pointer flex-shrink-0"
               >
                 Ajuster
               </button>
             )}
           </div>
-          <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
-            tiroirCaisse < 0 ? 'text-rose-900' : 'text-emerald-950'
+          <div className={`font-editorial text-base sm:text-xl font-semibold tabular-nums leading-tight mt-1 truncate ${
+            tiroirCaisse < 0 ? 'text-rose-800' : 'text-stone-950'
           }`}>
             {formatPrice(tiroirCaisse)}
           </div>
         </div>
 
         {/* Crédits Dehors */}
-        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 flex flex-col justify-center border ${
-          argentDehors > 0
-            ? 'bg-rose-50/90 border-rose-300/80'
-            : 'bg-[#faf5e8] border-stone-900/10'
-        }`}>
-          <div className={`flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
-            argentDehors > 0 ? 'text-rose-800' : 'text-stone-600'
-          }`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" /><span>{labels.creditsDehors}</span>
+        <div className="px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-0">
+          <div className="flex items-center gap-1">
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold tracking-tight truncate ${
+              argentDehors > 0 ? 'stabilo-pink' : 'bg-stone-200/80 text-stone-700'
+            }`}>
+              {labels.creditsDehors}
+            </span>
           </div>
-          <div className="text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight text-rose-900 whitespace-nowrap mt-0.5">
+          <div className={`font-editorial text-base sm:text-xl font-semibold tabular-nums leading-tight mt-1 truncate ${
+            argentDehors > 0 ? 'text-rose-800' : 'text-stone-700'
+          }`}>
             {formatPrice(argentDehors)}
           </div>
         </div>
 
         {/* Nos Dettes */}
-        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 flex flex-col justify-center border ${
-          nosDettes > 0
-            ? 'bg-violet-50/90 border-violet-300/80'
-            : 'bg-[#faf5e8] border-stone-900/10'
-        }`}>
-          <div className={`flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
-            nosDettes > 0 ? 'text-violet-800' : 'text-stone-600'
-          }`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-violet-600 flex-shrink-0" /><span>{labels.nosDettes}</span>
+        <div className="px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-0">
+          <div className="flex items-center gap-1">
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold tracking-tight truncate ${
+              nosDettes > 0 ? 'stabilo-violet' : 'bg-stone-200/80 text-stone-700'
+            }`}>
+              {labels.nosDettes}
+            </span>
           </div>
-          <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
-            nosDettes > 0 ? 'text-violet-950' : 'text-stone-900'
+          <div className={`font-editorial text-base sm:text-xl font-semibold tabular-nums leading-tight mt-1 truncate ${
+            nosDettes > 0 ? 'text-violet-950' : 'text-stone-700'
           }`}>
             {formatPrice(nosDettes)}
           </div>

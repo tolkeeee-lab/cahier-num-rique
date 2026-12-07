@@ -77,13 +77,13 @@ function getPenInkClass(penId: string) {
 }
 
 function getBadgeClass(penId: string, type?: string) {
-  if (type === 'client_request') return 'bg-amber-100/95 text-amber-950 border-amber-300 shadow-2xs font-semibold'
+  if (type === 'client_request') return 'stabilo-yellow border-stone-900/15'
   switch (penId) {
-    case 'red':    return 'bg-rose-100/90 text-rose-800 border-rose-300'
-    case 'green':  return 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
-    case 'purple': return 'bg-fuchsia-100/90 text-fuchsia-800 border-fuchsia-300'
-    case 'yellow': return 'bg-amber-100/90 text-amber-800 border-amber-300'
-    default:       return 'bg-blue-100/90 text-blue-800 border-blue-300'
+    case 'red':    return 'stabilo-pink border-stone-900/15'
+    case 'green':  return 'stabilo-mint border-stone-900/15'
+    case 'purple': return 'stabilo-violet border-stone-900/15'
+    case 'yellow': return 'stabilo-yellow border-stone-900/15'
+    default:       return 'stabilo-sky border-stone-900/15'
   }
 }
 
@@ -443,18 +443,18 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                     return (
                       <div
                         key={sale.id}
-                        className={`relative group p-2 sm:p-2.5 rounded-xl transition-colors border ${
+                        className={`relative group px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-md transition-colors border ${
                           isCrossedOut
-                            ? 'opacity-40 bg-gray-200/40 border-gray-300 line-through'
-                            : 'bg-white/90 hover:bg-white border-blue-200/70 shadow-2xs hover:shadow-xs'
+                            ? 'opacity-40 bg-stone-200/40 border-stone-300 line-through'
+                            : 'bg-[#fffdf8]/90 hover:bg-white border-stone-900/12 hover:border-stone-900/25'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           {/* Contenu principal */}
                           <div className="flex-grow space-y-0.5 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {/* 1. Type d'écriture tout devant */}
-                              <span className={`text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border flex-shrink-0 shadow-2xs ${getBadgeClass(sale.pen_color, sale.type)}`}>
+                              {/* 1. Type d'écriture façon surligneur Stabilo */}
+                              <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-[4px] font-mono uppercase font-semibold border flex-shrink-0 ${getBadgeClass(sale.pen_color, sale.type)}`}>
                                 {getPenLabel(sale.pen_color, sale.type)}
                               </span>
 
@@ -521,7 +521,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                                 }
 
                                 return (
-                                  <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-lg font-mono tabular-nums border ${badgeClass}`}>
+                                  <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-[4px] font-mono tabular-nums border ${badgeClass}`}>
                                     {prefix}{formatPrice(sale.total)}
                                   </span>
                                 )

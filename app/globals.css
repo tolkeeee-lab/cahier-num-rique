@@ -11,6 +11,41 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+  .font-editorial {
+    font-family: var(--font-serif), Georgia, serif;
+    letter-spacing: -0.025em;
+  }
+  .paper-grid {
+    background-color: #f8f5ec;
+    background-image:
+      linear-gradient(to right, rgba(28, 25, 23, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(28, 25, 23, 0.045) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .stabilo-yellow {
+    background-color: #fde047;
+    color: #18181b;
+  }
+  .stabilo-mint {
+    background-color: #86efac;
+    color: #052e16;
+  }
+  .stabilo-sky {
+    background-color: #93c5fd;
+    color: #172554;
+  }
+  .stabilo-pink {
+    background-color: #fda4af;
+    color: #4c0519;
+  }
+  .stabilo-violet {
+    background-color: #d8b4fe;
+    color: #3b0764;
+  }
+  .stabilo-peach {
+    background-color: #fdba74;
+    color: #431407;
+  }
 }
 
 * {

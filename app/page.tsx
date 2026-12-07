@@ -6,19 +6,16 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
-  Calculator,
-  CheckCircle2,
-  Clock,
-  Package,
   Play,
-  ShieldCheck,
+  Plus,
 } from 'lucide-react'
 
-const BIC_COLORS = [
-  { label: 'Vente', dot: 'bg-[#1d4ed8]' },
-  { label: 'Dépense', dot: 'bg-[#e11d48]' },
-  { label: 'Stock cash', dot: 'bg-[#047857]' },
-  { label: 'Crédit', dot: 'bg-[#b45309]' },
+const PEN_HIGHLIGHTS = [
+  { label: 'Vente cash', cls: 'stabilo-sky' },
+  { label: 'Dépense', cls: 'stabilo-pink' },
+  { label: 'Stock cash', cls: 'stabilo-mint' },
+  { label: 'Stock crédit', cls: 'stabilo-violet' },
+  { label: 'Crédit client', cls: 'stabilo-yellow' },
 ] as const
 
 export default function LandingPage() {
@@ -31,11 +28,17 @@ export default function LandingPage() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-[#f5efe0] text-stone-900 font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen paper-grid text-stone-900 font-sans antialiased overflow-x-hidden relative">
+      {/* Ligne de marge rouge continue, comme sur une vraie feuille de cahier */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-y-0 left-3 sm:left-8 lg:left-12 w-[1.5px] bg-rose-500/45 z-10"
+      />
+
       {/* Bandeau d'erreur d'invitation — visible si ?auth_error= est présent dans l'URL */}
       {authError && (
-        <div className="bg-rose-50 border-b border-rose-200 px-6 py-4">
-          <div className="max-w-3xl mx-auto flex items-start gap-3">
+        <div className="relative z-20 bg-rose-50 border-b border-rose-300 px-6 py-4 pl-10 sm:pl-16">
+          <div className="max-w-5xl mx-auto flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-700 flex-shrink-0 mt-0.5" strokeWidth={1.75} />
             <div>
               <p className="text-sm font-semibold text-rose-900">
@@ -51,268 +54,378 @@ export default function LandingPage() {
         </div>
       )}
 
-      {/* Navigation */}
-      <header className="border-b border-[#e2d6be] bg-[#faf5e8]/80 backdrop-blur-sm">
-        <nav className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      {/* Navigation éditoriale */}
+      <header className="relative z-20 border-b border-stone-900/15 bg-[#f8f5ec]/90 backdrop-blur-xs">
+        <nav className="max-w-6xl mx-auto pl-7 pr-4 sm:pl-14 sm:pr-6 py-3.5 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-[#064e3b] text-[#faf5e8] flex items-center justify-center shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16)]">
+            <span className="w-7 h-7 rounded-md bg-[#064e3b] text-[#fde047] flex items-center justify-center border border-stone-900/20">
               <BookOpen className="w-4 h-4" strokeWidth={1.75} />
             </span>
-            <span className="font-semibold text-sm tracking-[-0.01em] text-stone-900">
+            <span className="font-editorial text-lg font-semibold text-stone-950 tracking-tight">
               Cahier Numérique
             </span>
           </Link>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4">
             <Link
               href="/presentation"
-              className="text-xs font-medium text-stone-600 hover:text-stone-900 transition-colors flex items-center gap-1.5"
+              className="text-xs font-mono font-medium text-stone-700 hover:text-stone-950 transition-colors flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-stone-900/15 bg-white/80 hover:bg-white"
             >
-              <Play className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.75} />
+              <Play className="w-3 h-3 text-[#064e3b]" strokeWidth={2} />
               <span>Démo</span>
             </Link>
             <Link
               href="/journal"
-              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16)]"
+              className="px-3.5 py-1.5 bg-[#161b2e] hover:bg-[#064e3b] text-white text-xs font-mono font-semibold rounded-md transition-colors active:scale-[0.97] flex items-center gap-1.5"
             >
-              Ouvrir mon cahier
+              <span>Ouvrir mon cahier</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
             </Link>
           </div>
         </nav>
       </header>
 
-      {/* Hero Section */}
-      <section className="max-w-6xl mx-auto px-6 pt-14 pb-20 md:pt-20 md:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-        {/* Hero Left Text */}
-        <div className="lg:col-span-6 space-y-6">
-          <div className="flex items-center gap-2.5 text-xs font-medium text-stone-600">
-            <span className="inline-flex items-center gap-1" aria-hidden="true">
-              {BIC_COLORS.map((pen) => (
-                <span key={pen.label} className={`w-2 h-2 rounded-full ${pen.dot}`} />
-              ))}
-            </span>
-            <span>Cahier de caisse Seyes hors-ligne · Afrique de l&apos;Ouest</span>
-          </div>
-
-          <h1 className="text-4xl md:text-[44px] font-semibold tracking-[-0.025em] leading-[1.1] text-stone-900">
-            Gérez votre caisse et vos dettes à la main, sans calculette
-          </h1>
-
-          <p className="text-stone-600 text-sm md:text-base leading-relaxed max-w-xl">
-            Pensé pour les boutiquiers, commerçants de proximité et grossistes. Écrivez vos ventes comme sur un vrai cahier Seyes avec vos stylos de couleur ; le cahier calcule vos totaux et protège votre tiroir-caisse.
-          </p>
-
-          <div className="pt-2 flex flex-col sm:flex-row gap-3">
-            <Link
-              href="/journal"
-              className="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16),0_2px_8px_-2px_rgba(6,78,59,0.28)] flex items-center justify-center gap-2 group"
-            >
-              <span>Ouvrir mon cahier</span>
-              <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} />
-            </Link>
-
-            <Link
-              href="/presentation"
-              className="px-5 py-3.5 bg-[#faf5e8] hover:bg-[#efe6d1] border border-[#e2d6be] text-stone-800 text-sm font-medium rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.85)] flex items-center justify-center gap-2"
-            >
-              <Play className="w-4 h-4 text-emerald-700" strokeWidth={1.75} />
-              <span>Voir la démo</span>
-            </Link>
-          </div>
-
-          <div className="pt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-stone-600 font-mono tabular-nums">
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700" strokeWidth={1.75} />
-              <span>100 % FCFA</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700" strokeWidth={1.75} />
-              <span>Fonctionne hors-ligne</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700" strokeWidth={1.75} />
-              <span>Synchronisé PC et mobile</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Hero Right Visual — Le cahier ouvert Seyes */}
-        <div className="lg:col-span-6 flex justify-center lg:justify-end">
-          <div className="w-full max-w-lg bg-[#faf5e8] rounded-2xl shadow-[0_18px_40px_-14px_rgba(28,25,23,0.18),0_2px_8px_-2px_rgba(28,25,23,0.08)] border border-[#d8cbb0] overflow-hidden flex relative aspect-[16/10]">
-            {/* Reliure vert foncé */}
-            <div className="w-8 bg-gradient-to-b from-[#064e3b] to-[#022c22] flex flex-col justify-around py-4 z-10 flex-shrink-0">
-              <div className="w-2 h-2 rounded-full bg-amber-400/70 mx-auto" />
-              <div className="w-2 h-2 rounded-full bg-amber-400/70 mx-auto" />
-              <div className="w-2 h-2 rounded-full bg-amber-400/70 mx-auto" />
-            </div>
-
-            {/* Spirales laiton */}
-            <div className="absolute left-[26px] top-0 bottom-0 w-3 flex flex-col justify-around py-4 z-20 pointer-events-none">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="w-4 h-1.5 bg-gradient-to-r from-amber-800 to-amber-300 rounded-full shadow-sm"
-                />
+      {/* Hero Éditorial — façon Jadual sur feuille quadrillée */}
+      <section className="relative z-20 max-w-6xl mx-auto pl-7 pr-4 sm:pl-14 sm:pr-6 pt-10 pb-12 sm:pt-14 sm:pb-16">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-stone-900/15">
+          <div className="space-y-4 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PEN_HIGHLIGHTS.map((pen) => (
+                <span
+                  key={pen.label}
+                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-mono font-semibold border border-stone-900/15 ${pen.cls}`}
+                >
+                  {pen.label}
+                </span>
               ))}
             </div>
 
-            {/* Feuille Seyes */}
-            <div className="flex-grow p-4 pl-12 relative flex flex-col justify-between">
-              {/* Marge rouge */}
-              <div className="absolute left-10 top-0 bottom-0 w-[1px] bg-rose-400/45" />
+            <h1 className="font-editorial text-4xl sm:text-5xl md:text-[56px] font-normal leading-[1.04] text-stone-950">
+              Toute votre boutique, sur une seule feuille.
+            </h1>
 
-              {/* Lignes bleues Seyes */}
-              <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_19px,rgba(14,165,233,0.14)_20px)] bg-[size:100%_20px] pointer-events-none" />
-
-              {/* En-tête + écritures */}
-              <div className="relative z-10 space-y-2.5 mt-1">
-                <div className="flex items-center justify-between gap-2 pb-1">
-                  <span className="text-[11px] text-stone-500 font-mono">
-                    Jeudi 2 juillet 2026
-                  </span>
-                  <span className="text-[10px] font-mono tabular-nums font-medium text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
-                    Tiroir : 33 500 F
-                  </span>
-                </div>
-
-                <div className="font-handwritten space-y-2.5">
-                  <div>
-                    <div className="text-[#1d4ed8] text-base leading-snug flex flex-wrap items-center gap-1.5">
-                      <span>Vente 3 sacs de riz à 12 000 F</span>
-                      <span className="text-[10px] bg-blue-50 text-blue-800 border border-blue-200 px-1.5 py-0.5 rounded font-sans font-medium leading-none">
-                        Vente
-                      </span>
-                    </div>
-                    <div className="text-stone-500 text-[11px] mt-0.5 ml-3 flex items-center gap-1 font-sans tabular-nums">
-                      <Package className="w-3 h-3 text-stone-400" strokeWidth={1.75} />
-                      <span>3 × riz à 12 000 F · Total 36 000 F</span>
-                    </div>
-                  </div>
-
-                  <div className="text-[#e11d48] text-base leading-snug flex flex-wrap items-center gap-1.5">
-                    <span>Achat emballages boutique 2 500 F</span>
-                    <span className="text-[10px] bg-rose-50 text-rose-800 border border-rose-200 px-1.5 py-0.5 rounded font-sans font-medium leading-none">
-                      Dépense
-                    </span>
-                  </div>
-
-                  <div className="text-[#701a75] text-base leading-snug flex flex-wrap items-center gap-1.5">
-                    <span>Grossiste Chantal carton lait crédit 35 000 F</span>
-                    <span className="text-[10px] bg-stone-100 text-stone-700 border border-stone-300 px-1.5 py-0.5 rounded font-sans font-medium leading-none">
-                      Stock crédit
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Barre de saisie simulée */}
-              <div className="relative z-10 border-t border-[#e2d6be] pt-2 flex items-center justify-between text-stone-500 font-mono text-[10px]">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="flex items-center gap-1 tabular-nums flex-shrink-0">
-                    <Clock className="w-3 h-3 text-stone-400" strokeWidth={1.75} />
-                    <span>22:51</span>
-                  </span>
-                  <span className="text-stone-300">|</span>
-                  <span className="font-handwritten text-xs text-[#1d4ed8] truncate">
-                    Ex : 3 litres d&apos;huile à 6 000...
-                  </span>
-                </div>
-                <div className="w-5 h-5 rounded-full bg-emerald-700 text-white flex items-center justify-center flex-shrink-0">
-                  <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section Fonctionnalités */}
-      <section id="features" className="bg-[#faf5e8] py-20 border-y border-[#e2d6be]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="max-w-2xl space-y-3">
-            <h2 className="text-2xl md:text-3xl font-semibold tracking-[-0.025em] text-stone-900">
-              Un vrai cahier d&apos;école, les calculs en moins
-            </h2>
-            <p className="text-stone-600 text-sm md:text-base leading-relaxed">
-              Ne changez rien à vos habitudes au comptoir. Nous avons repris le geste d&apos;écrire sur votre carnet tout en gardant votre caisse juste à chaque ligne.
+            <p className="text-stone-700 text-sm sm:text-base leading-relaxed max-w-xl">
+              Écrivez vos ventes, vos stocks et vos crédits comme dans un vrai cahier physique. Le cahier calcule vos totaux, protège votre tiroir-caisse et fonctionne sans connexion internet.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
-            {/* Carte 1 */}
-            <div className="bg-[#f5efe0] p-6 rounded-2xl border border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.75)] space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-700/10 border border-emerald-700/15 flex items-center justify-center">
-                <BookOpen className="w-5 h-5 text-emerald-800" strokeWidth={1.5} />
+          {/* Bandeau Stabilo jaune d'action rapide (façon Jadual) */}
+          <div className="flex flex-col items-stretch sm:items-end gap-3 flex-shrink-0">
+            <Link
+              href="/journal"
+              className="group flex items-center justify-between gap-4 px-4 py-3 rounded-lg stabilo-yellow border-[1.5px] border-stone-950 shadow-[2px_2px_0_#18181b] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0_#18181b] transition-all"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="px-2 py-1 rounded-[4px] bg-[#161b2e] text-white font-mono text-[11px] font-bold">
+                  FCFA
+                </span>
+                <div className="text-left">
+                  <div className="text-xs font-bold text-stone-950 leading-tight">
+                    Prêt au comptoir en 10 s
+                  </div>
+                  <div className="text-[11px] font-mono text-stone-800">
+                    Hors-ligne · PC &amp; Mobile
+                  </div>
+                </div>
               </div>
-              <h3 className="text-base font-semibold tracking-[-0.01em] text-stone-900">
-                Le stylo Bic 4 couleurs
-              </h3>
-              <p className="text-stone-600 text-sm leading-relaxed">
-                Encre bleue pour les ventes, rouge pour les dépenses, verte pour le stock payé cash, violette pour vos dettes grossistes et ambre pour les crédits clients.
-              </p>
-              <div className="pt-1 flex flex-wrap gap-2">
-                {BIC_COLORS.map((pen) => (
-                  <span
-                    key={pen.label}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-700 bg-[#faf5e8] border border-[#e2d6be] px-2 py-0.5 rounded-md"
-                  >
-                    <span className={`w-2 h-2 rounded-full ${pen.dot}`} />
-                    {pen.label}
+              <span className="font-mono text-xs font-bold text-stone-950 flex items-center gap-1">
+                <span>Ouvrir</span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2} />
+              </span>
+            </Link>
+          </div>
+        </div>
+
+        {/* 3 Feuilles Mobiles côte à côte (façon présentation Jadual) */}
+        <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Feuille 1 : Mon Cahier */}
+          <div className="flex flex-col space-y-3">
+            <div className="rounded-2xl border-[1.5px] border-stone-900/25 paper-grid overflow-hidden shadow-[0_14px_30px_-14px_rgba(24,24,27,0.22)] relative">
+              <div className="absolute inset-y-0 left-3.5 w-[1px] bg-rose-400/50 pointer-events-none" />
+              <div className="p-4 pl-6 space-y-3">
+                <div className="flex items-baseline justify-between border-b border-stone-900/15 pb-2">
+                  <div>
+                    <div className="text-[10px] font-mono text-stone-500">MAFRO · Aujourd&apos;hui</div>
+                    <div className="font-editorial text-3xl text-stone-950 tabular-nums leading-none mt-0.5">
+                      33 500 F
+                    </div>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded-[4px] stabilo-mint font-mono text-[10px] font-semibold border border-stone-900/15">
+                    Tiroir cash
                   </span>
-                ))}
+                </div>
+
+                {/* Écritures surlignées */}
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-stone-900/10">
+                    <div className="min-w-0">
+                      <span className="inline-block px-1.5 py-0.5 rounded-[3px] stabilo-sky font-mono text-[9px] font-bold mr-1.5">
+                        VENTE
+                      </span>
+                      <span className="font-handwritten text-sm text-[#1d4ed8]">3 sacs riz 12 000</span>
+                    </div>
+                    <span className="font-mono text-[11px] font-semibold text-stone-900 tabular-nums">+36 000</span>
+                  </div>
+
+                  {/* Bloc encre foncée actif */}
+                  <div className="p-2.5 rounded-md bg-[#161b2e] text-white space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-300">
+                      <span>10:15 · EN COURS</span>
+                      <span className="text-amber-300 font-semibold">4 500 F</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] stabilo-peach font-mono text-[9px] font-bold">
+                        CARTON
+                      </span>
+                      <span className="text-xs font-medium truncate">1 carton Likeur (50 pcs)</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-stone-900/10">
+                    <div className="min-w-0">
+                      <span className="inline-block px-1.5 py-0.5 rounded-[3px] stabilo-pink font-mono text-[9px] font-bold mr-1.5">
+                        DÉPENSE
+                      </span>
+                      <span className="font-handwritten text-sm text-[#e11d48]">Sachets boutique</span>
+                    </div>
+                    <span className="font-mono text-[11px] font-semibold text-rose-700 tabular-nums">-2 500</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="inline-block px-1.5 py-0.5 rounded-[3px] stabilo-violet font-mono text-[9px] font-bold mr-1.5">
+                        CRÉDIT
+                      </span>
+                      <span className="font-handwritten text-sm text-[#701a75]">Grossiste Dadjè</span>
+                    </div>
+                    <span className="font-mono text-[11px] font-semibold text-violet-900 tabular-nums">4 000</span>
+                  </div>
+                </div>
+
+                {/* Mini barre basse façon Jadual */}
+                <div className="pt-2 border-t border-stone-900/15 flex items-center justify-between text-[9px] font-mono text-stone-600">
+                  <span className="px-2 py-0.5 rounded-[4px] stabilo-yellow font-bold">Cahier</span>
+                  <span>Stock</span>
+                  <span>Dettes</span>
+                  <span>Bilan</span>
+                  <span className="w-5 h-5 rounded-full bg-[#161b2e] text-white flex items-center justify-center">
+                    <Plus className="w-3 h-3" />
+                  </span>
+                </div>
               </div>
             </div>
-
-            {/* Carte 2 */}
-            <div className="bg-[#f5efe0] p-6 rounded-2xl border border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.75)] space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-700/10 border border-emerald-700/15 flex items-center justify-center">
-                <Calculator className="w-5 h-5 text-emerald-800" strokeWidth={1.5} />
-              </div>
-              <h3 className="text-base font-semibold tracking-[-0.01em] text-stone-900">
-                Zéro calculette au comptoir
-              </h3>
-              <p className="text-stone-600 text-sm leading-relaxed">
-                Tapez <span className="font-mono text-xs text-stone-900 bg-[#faf5e8] border border-[#e2d6be] px-1.5 py-0.5 rounded">3 litres d&apos;huile à 6 000</span>. Le cahier vérifie s&apos;il s&apos;agit du prix unitaire ou total, calcule le montant et met à jour votre stock.
+            <div className="px-1">
+              <h2 className="font-editorial text-xl text-stone-950">1. Aujourd&apos;hui</h2>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Un stylo par type d&apos;opération. Zéro calculette, tiroir-caisse toujours juste.
               </p>
             </div>
+          </div>
 
-            {/* Carte 3 */}
-            <div className="bg-[#f5efe0] p-6 rounded-2xl border border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.75)] space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-700/10 border border-emerald-700/15 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5 text-emerald-800" strokeWidth={1.5} />
+          {/* Feuille 2 : Stock & Paliers */}
+          <div className="flex flex-col space-y-3">
+            <div className="rounded-2xl border-[1.5px] border-stone-900/25 paper-grid overflow-hidden shadow-[0_14px_30px_-14px_rgba(24,24,27,0.22)] relative">
+              <div className="absolute inset-y-0 left-3.5 w-[1px] bg-rose-400/50 pointer-events-none" />
+              <div className="p-4 pl-6 space-y-3">
+                <div className="flex items-center justify-between border-b border-stone-900/15 pb-2">
+                  <span className="font-editorial text-2xl text-stone-950">Paliers</span>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-[4px] bg-white border border-stone-900/15 text-stone-700">
+                    Likeur · 41 pcs
+                  </span>
+                </div>
+
+                {/* Puces de conditionnement carrées nettes */}
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                  <div className="p-2 rounded-[5px] bg-white border border-stone-900/20 flex items-center justify-between">
+                    <span className="text-stone-600">1 pièce</span>
+                    <span className="font-bold text-stone-950">100 F</span>
+                  </div>
+                  <div className="p-2 rounded-[5px] stabilo-yellow border border-stone-900/20 flex items-center justify-between">
+                    <span className="font-semibold">Lot de 3</span>
+                    <span className="font-bold">50 F</span>
+                  </div>
+                  <div className="p-2 rounded-[5px] bg-white border border-stone-900/20 flex items-center justify-between">
+                    <span className="text-stone-600">1/2 ctn</span>
+                    <span className="font-bold text-stone-950">2 250 F</span>
+                  </div>
+                  <div className="p-2 rounded-[5px] bg-[#161b2e] text-white border border-[#161b2e] flex items-center justify-between">
+                    <span className="text-stone-300">Carton</span>
+                    <span className="font-bold text-amber-300">4 500 F</span>
+                  </div>
+                </div>
+
+                {/* Règle des lots sans division */}
+                <div className="p-2.5 rounded-[5px] bg-white/90 border border-stone-900/15 space-y-1 font-mono text-[10px]">
+                  <div className="flex justify-between text-stone-600">
+                    <span>Coût d&apos;achat carton</span>
+                    <span className="font-semibold text-stone-900">4 000 F</span>
+                  </div>
+                  <div className="flex justify-between text-emerald-800 font-semibold">
+                    <span>Bénéfice / carton</span>
+                    <span>+1 000 F (20 %)</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-stone-900/15 flex items-center justify-between text-[9px] font-mono text-stone-600">
+                  <span>Cahier</span>
+                  <span className="px-2 py-0.5 rounded-[4px] stabilo-mint font-bold">Stock</span>
+                  <span>Dettes</span>
+                  <span>Bilan</span>
+                </div>
               </div>
-              <h3 className="text-base font-semibold tracking-[-0.01em] text-stone-900">
-                Protection contre le solde négatif
-              </h3>
-              <p className="text-stone-600 text-sm leading-relaxed">
-                Règle de caisse stricte : impossible de valider une sortie cash ou d&apos;effacer une vente si cela fait passer votre tiroir sous <span className="font-mono tabular-nums text-stone-900">0 FCFA</span>.
+            </div>
+            <div className="px-1">
+              <h2 className="font-editorial text-xl text-stone-950">2. Stock &amp; Paliers</h2>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Détail, lots (ex : 1 à 25 F, 3 à 50 F), quarts, demis et cartons — vos vrais prix, zéro arrondi caché.
+              </p>
+            </div>
+          </div>
+
+          {/* Feuille 3 : Dettes & Bilan */}
+          <div className="flex flex-col space-y-3">
+            <div className="rounded-2xl border-[1.5px] border-stone-900/25 paper-grid overflow-hidden shadow-[0_14px_30px_-14px_rgba(24,24,27,0.22)] relative">
+              <div className="absolute inset-y-0 left-3.5 w-[1px] bg-rose-400/50 pointer-events-none" />
+              <div className="p-4 pl-6 space-y-3">
+                <div className="flex items-center justify-between border-b border-stone-900/15 pb-2">
+                  <span className="font-editorial text-2xl text-stone-950">Dettes</span>
+                  <span className="font-mono text-[10px] text-stone-500">Suivi FIFO</span>
+                </div>
+
+                {/* 3 colonnes chiffres éditoriaux façon Jadual */}
+                <div className="grid grid-cols-3 border-b border-stone-900/15 pb-2.5 divide-x divide-stone-900/15 text-center">
+                  <div className="pr-1">
+                    <div className="text-[9px] font-mono text-stone-500">CLIENTS</div>
+                    <div className="font-editorial text-xl text-rose-800 tabular-nums">12 500</div>
+                  </div>
+                  <div className="px-1">
+                    <div className="text-[9px] font-mono text-stone-500">GROSSISTES</div>
+                    <div className="font-editorial text-xl text-violet-900 tabular-nums">3 000</div>
+                  </div>
+                  <div className="pl-1">
+                    <div className="text-[9px] font-mono text-stone-500">ENCAISSÉ</div>
+                    <div className="font-editorial text-xl text-emerald-800 tabular-nums">18 000</div>
+                  </div>
+                </div>
+
+                {/* Fiches dettes surlignées */}
+                <div className="space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-stone-900/10">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] stabilo-violet font-mono text-[9px] font-bold">
+                        FOURN.
+                      </span>
+                      <span className="font-semibold text-stone-900">Dadjè</span>
+                    </div>
+                    <span className="font-mono font-semibold text-violet-950 tabular-nums">3 000 F</span>
+                  </div>
+                  <div className="flex items-center justify-between pb-1.5 border-b border-stone-900/10">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] stabilo-pink font-mono text-[9px] font-bold">
+                        CLIENT
+                      </span>
+                      <span className="font-semibold text-stone-900">Mamadou</span>
+                    </div>
+                    <span className="font-mono font-semibold text-rose-900 tabular-nums">12 500 F</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[3px] stabilo-mint font-mono text-[9px] font-bold">
+                        SOLDÉ
+                      </span>
+                      <span className="text-stone-500 line-through">Awa Diallo</span>
+                    </div>
+                    <span className="font-mono text-emerald-800 tabular-nums">0 F</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-stone-900/15 flex items-center justify-between text-[9px] font-mono text-stone-600">
+                  <span>Cahier</span>
+                  <span>Stock</span>
+                  <span className="px-2 py-0.5 rounded-[4px] stabilo-pink font-bold">Dettes</span>
+                  <span>Bilan</span>
+                </div>
+              </div>
+            </div>
+            <div className="px-1">
+              <h2 className="font-editorial text-xl text-stone-950">3. Dettes &amp; Relances</h2>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Chaque acompte met à jour le solde immédiatement. Relance client et relevé de compte en 1 clic sur WhatsApp.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Section CTA finale */}
-      <section className="max-w-4xl mx-auto px-6 py-20 text-center space-y-6">
-        <h2 className="text-2xl md:text-3xl font-semibold tracking-[-0.025em] text-stone-900">
-          Prêt à remplacer vos fiches volantes ?
+      {/* Bandeau 3 garanties sur traits fins (zéro soupe de cartes) */}
+      <section className="relative z-20 border-y border-stone-900/15 bg-[#faf8f2]/90">
+        <div className="max-w-6xl mx-auto pl-7 pr-4 sm:pl-14 sm:pr-6 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-stone-900/15">
+          <div className="py-8 md:pr-6 space-y-2">
+            <span className="inline-block px-2 py-0.5 rounded-[4px] stabilo-sky font-mono text-[10px] font-bold">
+              01 · HORS-LIGNE
+            </span>
+            <h3 className="font-editorial text-2xl text-stone-950">
+              Continue sans internet
+            </h3>
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              Vos ventes et mouvements de stock s&apos;enregistrent localement sur le téléphone et se synchronisent dès que le réseau revient.
+            </p>
+          </div>
+
+          <div className="py-8 md:px-6 space-y-2">
+            <span className="inline-block px-2 py-0.5 rounded-[4px] stabilo-mint font-mono text-[10px] font-bold">
+              02 · CAISSE PROTÉGÉE
+            </span>
+            <h3 className="font-editorial text-2xl text-stone-950">
+              Aucun franc perdu
+            </h3>
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              Clôture de caisse Z avec billetage, séparation des rôles patron / caissier et bénéfice net calculé sur vos vrais prix d&apos;achat.
+            </p>
+          </div>
+
+          <div className="py-8 md:pl-6 space-y-2">
+            <span className="inline-block px-2 py-0.5 rounded-[4px] stabilo-yellow font-mono text-[10px] font-bold">
+              03 · MULTI-APPAREILS
+            </span>
+            <h3 className="font-editorial text-2xl text-stone-950">
+              PC et téléphone en temps réel
+            </h3>
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              Ouvrez votre boutique sur téléphone au comptoir et suivez la caisse en direct sur ordinateur, avec mises à jour automatiques.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Final */}
+      <section className="relative z-20 max-w-4xl mx-auto pl-7 pr-4 sm:pl-14 sm:pr-6 py-16 text-center space-y-5">
+        <h2 className="font-editorial text-3xl sm:text-4xl text-stone-950">
+          Ouvrez votre cahier maintenant.
         </h2>
-        <p className="text-stone-600 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
-          Ouvrez votre cahier sur téléphone ou ordinateur et suivez chaque franc, même sans connexion internet.
+        <p className="text-stone-600 text-sm max-w-md mx-auto leading-relaxed">
+          Aucune installation lourde. Ajoutez l&apos;icône sur votre écran d&apos;accueil et commencez à noter vos ventes dès aujourd&apos;hui.
         </p>
-        <div className="pt-2">
+        <div className="pt-1 flex items-center justify-center gap-3 flex-wrap">
           <Link
             href="/journal"
-            className="inline-flex items-center gap-2 px-7 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16),0_2px_8px_-2px_rgba(6,78,59,0.28)]"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-[#161b2e] hover:bg-[#064e3b] text-white font-mono text-xs sm:text-sm font-semibold rounded-md transition-colors active:scale-[0.97]"
           >
             <span>Ouvrir mon cahier de caisse</span>
             <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+          </Link>
+          <Link
+            href="/presentation"
+            className="inline-flex items-center gap-2 px-5 py-3 bg-white hover:bg-stone-50 text-stone-900 border border-stone-900/20 font-mono text-xs sm:text-sm font-medium rounded-md transition-colors active:scale-[0.97]"
+          >
+            <Play className="w-3.5 h-3.5 text-[#064e3b]" strokeWidth={2} />
+            <span>Voir la démo</span>
           </Link>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#e2d6be] bg-[#faf5e8]/60 py-8 px-6 text-center text-xs text-stone-500">
+      <footer className="relative z-20 border-t border-stone-900/15 bg-[#f8f5ec]/80 py-6 pl-7 pr-4 sm:pl-14 sm:pr-6 text-center text-xs font-mono text-stone-500">
         © {new Date().getFullYear()} Cahier Numérique · Conçu pour les commerçants d&apos;Afrique de l&apos;Ouest
       </footer>
     </div>

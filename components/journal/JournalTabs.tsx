@@ -100,27 +100,40 @@ export const JournalTabs: React.FC<JournalTabsProps> = ({
   ].filter(t => t.show)
 
 
+  const tabStabiloClass: Record<JournalTab, string> = {
+    cahier: 'stabilo-yellow border-stone-900/25',
+    history: 'stabilo-sky border-stone-900/25',
+    stock: 'stabilo-mint border-stone-900/25',
+    dettes: 'stabilo-pink border-stone-900/25',
+    shopping: 'stabilo-peach border-stone-900/25',
+    demandes: 'stabilo-violet border-stone-900/25',
+    analytics: 'bg-[#161b2e] text-white border-[#161b2e]',
+    particulier: 'stabilo-mint border-stone-900/25',
+    settings: 'bg-[#161b2e] text-white border-[#161b2e]',
+  }
+
   return (
-    <nav className="bg-[#f7f2e4] border-b border-stone-900/10 px-2 sm:px-3 pt-1.5 flex items-center gap-1 overflow-x-auto scrollbar-none select-none">
+    <nav className="bg-[#f8f5ec] border-b border-stone-900/15 px-2 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none select-none">
       {tabs.map(tab => {
         const Icon = tab.icon
         const isActive = activeTab === tab.id
+        const isDarkActive = isActive && (tab.id === 'analytics' || tab.id === 'settings')
 
         return (
           <button
             key={tab.id}
             type="button"
             onClick={() => onTabChange(tab.id)}
-            className={`notebook-tab flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap border-t border-x cursor-pointer active:scale-[0.98] ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer active:scale-[0.97] ${
               isActive
-                ? 'bg-[#064e3b] text-[#f59e0b] border-[#047857] -mb-[1px]'
-                : 'bg-[#faf5e8]/70 text-stone-700 border-stone-900/10 hover:bg-[#faf5e8] hover:text-stone-950'
+                ? `${tabStabiloClass[tab.id]} font-semibold shadow-[0_1px_0_rgba(24,24,27,0.12)]`
+                : 'bg-white/75 text-stone-700 border-stone-900/10 hover:bg-white hover:text-stone-950 hover:border-stone-900/20'
             }`}
           >
-            <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-stone-500'}`} strokeWidth={1.75} />
+            <Icon className={`w-3.5 h-3.5 ${isDarkActive ? 'text-amber-300' : isActive ? 'text-stone-950' : 'text-stone-500'}`} strokeWidth={1.75} />
             <span>{tab.label}</span>
             {tab.badge && (
-              <span className="px-1.5 py-0.5 bg-rose-600 text-white text-[10px] rounded-full font-semibold font-mono tabular-nums">
+              <span className="px-1.5 py-0.5 bg-rose-600 text-white text-[10px] rounded-sm font-semibold font-mono tabular-nums">
                 {tab.badge}
               </span>
             )}
