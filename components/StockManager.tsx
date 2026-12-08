@@ -434,7 +434,31 @@ export function StockManager({
           fetch('/api/sales', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-shop-id': shopId },
-            body: JSON.stringify(finSale),
+            body: JSON.stringify({
+              text: finSale.notes,
+              penColor: finSale.pen_color,
+              pen_color: finSale.pen_color,
+              type: finSale.type,
+              shop_id: shopId,
+              overrideData: {
+                id: finSale.id,
+                date: finSale.date,
+                time: finSale.time,
+                client: finSale.client,
+                client_name: finSale.client,
+                articles: finSale.articles,
+                total: finSale.total,
+                total_amount: finSale.total,
+                paid: finSale.paid,
+                paid_amount: finSale.paid,
+                debt: finSale.debt,
+                debt_amount: finSale.debt,
+                status: finSale.status,
+                notes: finSale.notes,
+                category: finSale.category,
+                created_at: finSale.created_at,
+              },
+            }),
           }).catch(() => {})
         } catch {}
 

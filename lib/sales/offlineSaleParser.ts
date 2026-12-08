@@ -72,8 +72,8 @@ export function extractPackagingFromText(rawName: string): ExtractedPackagingInf
     }
   }
 
-  // 4. Cartons / Packs / Sacs entiers
-  const cartonMatch = name.match(/^(?:cartons?|packs?|sacs?|casiers?|fardeaux?|caisses?|boites?|boîtes?|paquets?)\s*(?:de\s+)?(.+)$/i)
+  // 4. Cartons / Packs / Sacs entiers (exige un espace après le mot pour ne pas découper "Sachet" en "sac" + "het")
+  const cartonMatch = name.match(/^(?:cartons?|packs?|sacs?|casiers?|fardeaux?|caisses?|boites?|boîtes?|paquets?)\s+(?:de\s+)?(.+)$/i)
   if (cartonMatch) {
     return {
       cleanName: cartonMatch[1].trim(),

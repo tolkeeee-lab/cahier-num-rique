@@ -14,6 +14,7 @@
 
 import { useCallback } from 'react'
 import { getOfflineProducts } from '@/lib/offlineDb'
+import { computeExactBundleTotal } from '@/lib/sales/offlineSaleParser'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -317,8 +318,16 @@ export function resolveTransactionPricesFromCatalog(
     const unitPrice = resolveProductPricing(product, packagingType, isPurchase)
     if (!unitPrice || unitPrice <= 0) return null
 
+    // Règle exacte des lots (ex: 1 bonbon = 25 F, 3 bonbons = 50 F -> "3 bonbon" = 50 F)
+    const exactBundleTotal = (!packagingLabel && !isPurchase)
+      ? computeExactBundleTotal(qty, unitPrice, product.lot_quantity, product.lot_price)
+      : qty * unitPrice
+    const usedLotBundle = !packagingLabel && !isPurchase && exactBundleTotal > 0 && exactBundleTotal < qty * unitPrice
+
     const textOut = packagingLabel
       ? `${qty} ${packagingLabel} de ${product.name} à ${unitPrice}`
+      : usedLotBundle
+      ? `${qty} ${product.name} pour ${exactBundleTotal}`
       : `${qty} ${product.name} à ${unitPrice}`
 
     return {
@@ -377,8 +386,14 @@ export function resolveTransactionPricesFromCatalog(
           ? (packMatch ? product.unit_cost * (product.multiplier || 1) : product.unit_cost)
           : (packMatch ? product.unit_price * (product.multiplier || 1) : product.unit_price)
         if (unitPrice && unitPrice > 0) {
+          const exactBundleTotal = (!packMatch && !isPurchase)
+            ? computeExactBundleTotal(qty, unitPrice, product.lot_quantity, product.lot_price)
+            : qty * unitPrice
+          const usedLotBundle = !packMatch && !isPurchase && exactBundleTotal > 0 && exactBundleTotal < qty * unitPrice
           const textOut = packMatch
             ? `${qty} ${packMatch[1]} de ${product.name} à ${unitPrice}`
+            : usedLotBundle
+            ? `${qty} ${product.name} pour ${exactBundleTotal}`
             : `${qty} ${product.name} à ${unitPrice}`
           resolvedTextParts.push(textOut)
           resolvedArticles.push({ nom: product.name, quantite: qty, prix_unitaire: unitPrice })
