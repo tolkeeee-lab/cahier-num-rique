@@ -15,7 +15,6 @@ import {
 import { getOfflineProducts, OfflineProduct } from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
 import { exportSalesToCSV, exportSalesToPDF, generateWhatsAppPerformanceReport } from '@/lib/exportUtils'
-import { reconcileDebts } from '@/hooks/useJournalData'
 
 interface Sale {
   id: string
@@ -195,9 +194,8 @@ export function ShopAccountingReport({
 
     const expectedStockProfit = Math.max(0, totalStockSalesValue - totalStockPurchaseValue)
 
-    // Dettes clients totales non soldées (toute période confondue, réconciliées FIFO, hors dettes fournisseurs)
-    const reconciledAll = reconcileDebts(sales as any)
-    const allTimeUnpaidDebts = reconciledAll
+    // Dettes clients totales non soldées (sales est déjà réconcilié FIFO par useJournalData, hors dettes fournisseurs)
+    const allTimeUnpaidDebts = sales
       .filter(s =>
         s.status !== 'crossed_out' &&
         s.type !== 'purchase_credit' &&

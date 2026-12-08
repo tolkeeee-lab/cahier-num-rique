@@ -12,7 +12,6 @@ import { exportSalesToCSV, exportSalesToPDF } from '@/lib/exportUtils'
 import { formatPrice } from '@/lib/penUtils'
 import { generateOfflineId, saveOfflineSale, markAsSynced, getOfflineProducts, saveOfflineProduct } from '@/lib/offlineDb'
 import { getTodayDateString } from '@/lib/dateUtils'
-import { reconcileDebts } from '@/hooks/useJournalData'
 import { ProductReturnPayload } from '@/components/sales/ProductReturnModal'
 import { logAuditEvent } from '@/lib/auditLogger'
 
@@ -229,18 +228,17 @@ export function SalesHistory({
     return Array.from(map.entries())
   }, [filteredSales])
 
-  // Calcul des dettes restantes par client/fournisseur pour affichage en temps réel dans l'historique
+  // Calcul des dettes restantes par client/fournisseur (sales est déjà réconcilié FIFO par useJournalData — ne jamais réconcilier 2 fois)
   const clientDebtMap = useMemo(() => {
     const map = new Map<string, number>()
-    const reconciled = reconcileDebts(sales as any)
-    reconciled.forEach(s => {
+    sales.forEach(s => {
       if (s.status === 'crossed_out') return
       const name = (s.client || '').trim().toLowerCase()
       if (!name) return
       const isClientCredit = s.type === 'sale_credit' || s.pen_color === 'yellow' || (Number(s.debt || 0) > 0 && s.type !== 'payment_client' && s.type !== 'payment_supplier')
       const isSupplierCredit = s.type === 'purchase_credit' || s.pen_color === 'purple'
       if (isClientCredit || isSupplierCredit) {
-        map.set(name, (map.get(name) || 0) + Number(s.debt || 0))
+        map.set(name, (map.get(name) || 0) + Math.max(0, Number(s.debt || 0)))
       }
     })
     return map
