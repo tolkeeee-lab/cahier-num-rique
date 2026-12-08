@@ -568,12 +568,12 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
       window.addEventListener('cahier_sales_updated', handleSalesUpdated)
     }
 
-    // Polling doux de sécurité (3s) quand l'écran est visible pour garantir que rien n'échappe à la synchro
+    // Polling doux de sécurité (30s) quand l'écran est visible (le temps réel <50ms passe déjà par WebSocket Realtime)
     const pollInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         loadJournal()
       }
-    }, 3000)
+    }, 30000)
 
     // Réveil après mise en veille ou retour au premier plan / focus fenêtre
     const handleVisibilityChange = () => {
