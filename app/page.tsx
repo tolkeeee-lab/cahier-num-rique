@@ -312,8 +312,17 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#e2d6be] bg-[#faf5e8]/60 py-8 px-6 text-center text-xs text-stone-500">
-        © {new Date().getFullYear()} Cahier Numérique · Conçu pour les commerçants d&apos;Afrique de l&apos;Ouest
+      <footer className="border-t border-[#e2d6be] bg-[#faf5e8]/60 py-8 px-6 text-center text-xs text-stone-500 space-y-2">
+        <p>© {new Date().getFullYear()} Cahier Numérique · Conçu pour les commerçants d&apos;Afrique de l&apos;Ouest</p>
+        <div className="flex items-center justify-center gap-4">
+          <Link href="/mentions-legales" className="hover:text-stone-900 underline underline-offset-2 transition-colors">
+            Mentions légales
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link href="/cgu" className="hover:text-stone-900 underline underline-offset-2 transition-colors">
+            Conditions Générales d&apos;Utilisation (CGU)
+          </Link>
+        </div>
       </footer>
     </div>
   )
