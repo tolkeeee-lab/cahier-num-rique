@@ -413,14 +413,20 @@ export function useOfflineSync({
     }
   }, [shopId, isOnline, syncOfflineData, refreshPendingCount])
 
+  // Ref stable vers syncOfflineData pour que les re-renders du parent n'annulent jamais le timer de reconnexion
+  const syncFnRef = useRef(syncOfflineData)
+  useEffect(() => {
+    syncFnRef.current = syncOfflineData
+  }, [syncOfflineData])
+
   // Déclencher automatiquement quand on revient en ligne
   useEffect(() => {
     if (isOnline && shopId) {
-      // Petit délai pour s'assurer que la connexion est vraiment stable
-      const timer = setTimeout(() => syncOfflineData(false), 1500)
+      // Délai court (500ms) protégé contre les annulations par re-render
+      const timer = setTimeout(() => syncFnRef.current(false), 500)
       return () => clearTimeout(timer)
     }
-  }, [isOnline, shopId, syncOfflineData])
+  }, [isOnline, shopId])
 
   // Retry automatique toutes les 30s pour les ventes bloquées en erreur
   useEffect(() => {

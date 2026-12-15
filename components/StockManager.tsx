@@ -21,6 +21,7 @@ import {
   getOfflineProducts,
   replaceOfflineProducts,
   saveOfflineSale,
+  markAsSynced,
   generateOfflineId,
   OfflineSale,
   getOfflineShoppingList,
@@ -435,6 +436,10 @@ export function StockManager({
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-shop-id': shopId },
             body: JSON.stringify({
+              id: finSale.id,
+              created_at: finSale.created_at,
+              date: finSale.date,
+              time: finSale.time,
               text: finSale.notes,
               penColor: finSale.pen_color,
               pen_color: finSale.pen_color,
@@ -459,7 +464,11 @@ export function StockManager({
                 created_at: finSale.created_at,
               },
             }),
-          }).catch(() => {})
+          })
+            .then((res) => {
+              if (res.ok) markAsSynced(shopId, finSale.id)
+            })
+            .catch(() => {})
         } catch {}
 
         if (typeof window !== 'undefined') {
