@@ -816,10 +816,7 @@ export default function JournalPage() {
                   <NotebookToolbar
                     pens={pens}
                     selectedPen={selectedPen}
-                    onSelectPen={(penId) => {
-                      setSelectedPen(penId)
-                      setActiveFilter(penId)
-                    }}
+                    onSelectPen={setSelectedPen}
                     sales={journalData.sales}
                     activeFilter={activeFilter}
                     onSelectFilter={setActiveFilter}
