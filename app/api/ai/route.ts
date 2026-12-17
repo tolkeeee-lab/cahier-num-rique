@@ -1,11 +1,51 @@
 import { NextResponse } from 'next/server'
 import { requireAuthenticatedUser, unauthorizedResponse } from '@/lib/server/auth'
 
+// Rate limiter léger en mémoire par utilisateur (20 requêtes / 60 s)
+const AI_RATE_WINDOW_MS = 60_000
+const AI_RATE_MAX_REQUESTS = 20
+const aiRateBuckets = new Map<string, number[]>()
+
+function checkAiRateLimit(userId: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now()
+  const cutoff = now - AI_RATE_WINDOW_MS
+  const existing = (aiRateBuckets.get(userId) || []).filter((ts) => ts > cutoff)
+
+  if (existing.length >= AI_RATE_MAX_REQUESTS) {
+    const oldest = existing[0]
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + AI_RATE_WINDOW_MS - now) / 1000))
+    aiRateBuckets.set(userId, existing)
+    return { allowed: false, retryAfterSec }
+  }
+
+  existing.push(now)
+  aiRateBuckets.set(userId, existing)
+
+  // Nettoyage léger pour borner la taille de la Map
+  if (aiRateBuckets.size > 500) {
+    for (const [key, timestamps] of aiRateBuckets.entries()) {
+      if (timestamps.every((ts) => ts <= cutoff)) aiRateBuckets.delete(key)
+    }
+  }
+
+  return { allowed: true, retryAfterSec: 0 }
+}
+
 export async function POST(request: Request) {
+  let userId = 'anonymous'
   try {
-    await requireAuthenticatedUser(request)
+    const { user } = await requireAuthenticatedUser(request)
+    userId = user.id
   } catch (err) {
     return unauthorizedResponse(err instanceof Error ? err.message : 'Authentication required')
+  }
+
+  const rate = checkAiRateLimit(userId)
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Trop de requêtes vers le conseiller IA. Réessayez dans ${rate.retryAfterSec} secondes.` },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+    )
   }
 
   const apiKey = process.env.NVIDIA_API_KEY
