@@ -1,0 +1,16 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Ping léger tous les 3 jours à 08h00 UTC pour empêcher la mise en pause automatique Supabase (7j d'inactivité)
+    - cron: '0 8 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Cahier Numérique + Supabase DB
+        run: |
+          response=$(curl -fsS --max-time 30 "https://cahier-num-rique.vercel.app/api/version?keepalive=1")
+          echo "Keep-alive response: $response"
