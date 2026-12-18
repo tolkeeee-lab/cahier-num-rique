@@ -13,7 +13,7 @@ import { ExpressAdjustmentModal } from '@/components/stock/ExpressAdjustmentModa
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
 import { StockFormState } from '@/components/stock/types'
 import { getItemPurchaseValue, formatPrice } from '@/components/stock/stockUtils'
-import { History, Package, Tag, TrendingUp } from 'lucide-react'
+import { CheckCircle2, History, Package, Tag, TrendingUp } from 'lucide-react'
 import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
@@ -70,6 +70,12 @@ interface StockManagerProps {
     total_amount?: number
     paid?: number
     debt?: number
+    articles?: Array<{
+      name?: string
+      quantity?: number
+      unit_price?: number
+      pieces_count?: number
+    }>
   }>
   onError?: (err: string) => void
 }
@@ -896,20 +902,65 @@ export function StockManager({
     return { totalUnits, purchaseValue, salesValue, potentialProfit, marginPercent }
   }, [products])
 
-  // Cumul historique de tous les achats de stock depuis la création de la boutique (non dégressif)
-  const totalHistoricalPurchases = useMemo(() => {
+  // Cumul historique des achats + bénéfice réalisé sur le stock vendu depuis la création
+  const stockHistoryMetrics = useMemo(() => {
     const sourceSales = sales && sales.length > 0 ? sales : getOfflineSales(shopId)
-    return sourceSales
-      .filter(
-        (s) =>
-          s.status !== 'crossed_out' &&
-          (s.pen_color === 'green' ||
-            s.pen_color === 'purple' ||
-            s.type === 'purchase_cash' ||
-            s.type === 'purchase_credit' ||
-            s.type === 'stock_cash')
-      )
-      .reduce((sum, s) => sum + Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0), 0)
+    let totalHistoricalPurchases = 0
+    let realizedRevenue = 0
+    let realizedCost = 0
+
+    for (const s of sourceSales) {
+      if (s.status === 'crossed_out') continue
+
+      if (
+        s.pen_color === 'green' ||
+        s.pen_color === 'purple' ||
+        s.type === 'purchase_cash' ||
+        s.type === 'purchase_credit' ||
+        s.type === 'stock_cash'
+      ) {
+        totalHistoricalPurchases += Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0)
+        continue
+      }
+
+      const isClientSale =
+        ['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(s.type || '') ||
+        s.pen_color === 'blue' ||
+        s.pen_color === 'yellow'
+
+      if (
+        isClientSale &&
+        s.type !== 'client_request' &&
+        s.type !== 'payment_client' &&
+        s.type !== 'cash_adjustment' &&
+        Array.isArray(s.articles)
+      ) {
+        for (const art of s.articles) {
+          const artName = (art.name || '').toLowerCase().trim()
+          if (!artName) continue
+          const prod = products.find((p) => p.name.toLowerCase().trim() === artName)
+          if (!prod || !(prod.unit_cost > 0)) continue
+
+          const qty = Number(art.quantity || 1)
+          const piecesSold = Number(art.pieces_count || qty)
+          const lineRevenue = Number(art.unit_price || 0) * qty
+          const lineCost = getItemPurchaseValue({ ...prod, current_stock: piecesSold } as any)
+
+          realizedRevenue += lineRevenue
+          realizedCost += lineCost
+        }
+      }
+    }
+
+    const realizedProfit = Math.round(realizedRevenue - realizedCost)
+    const realizedMarginPercent =
+      realizedRevenue > 0 ? Math.round((realizedProfit / realizedRevenue) * 100) : 0
+
+    return {
+      totalHistoricalPurchases,
+      realizedProfit,
+      realizedMarginPercent,
+    }
   }, [sales, shopId, products])
 
   const handleMergeProducts = async (sourceId: string, targetId: string) => {
@@ -962,20 +1013,20 @@ export function StockManager({
 
   return (
     <div className="space-y-4">
-      {!isEmployee && (products.length > 0 || totalHistoricalPurchases > 0) && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      {!isEmployee && (products.length > 0 || stockHistoryMetrics.totalHistoricalPurchases > 0) && (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
           <div className="rounded-xl border border-[#d6c7a9] bg-[#faf5e8] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
             <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-stone-600">
               <span className="flex items-center gap-1.5 truncate">
                 <History className="w-3.5 h-3.5 text-stone-600 flex-shrink-0" strokeWidth={1.75} />
                 <span className="truncate">Achats cumulés</span>
               </span>
-              <span className="text-[11px] text-stone-500 whitespace-nowrap hidden sm:inline">
+              <span className="text-[11px] text-stone-500 whitespace-nowrap hidden xl:inline">
                 Depuis création
               </span>
             </div>
             <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-stone-900">
-              {formatPrice(totalHistoricalPurchases)}
+              {formatPrice(stockHistoryMetrics.totalHistoricalPurchases)}
             </div>
           </div>
 
@@ -998,10 +1049,10 @@ export function StockManager({
             <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-blue-900/80">
               <span className="flex items-center gap-1.5 truncate">
                 <Tag className="w-3.5 h-3.5 text-blue-700 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Valeur de revente</span>
+                <span className="truncate">Valeur revente</span>
               </span>
-              <span className="text-[11px] text-blue-800/75 whitespace-nowrap hidden sm:inline">
-                Stock restant
+              <span className="text-[11px] text-blue-800/75 whitespace-nowrap hidden xl:inline">
+                Restant
               </span>
             </div>
             <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-blue-950">
@@ -1009,18 +1060,40 @@ export function StockManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#064e3b] bg-[#064e3b] px-3.5 py-2.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)]">
-            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-100/90">
+          <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-900/85">
               <span className="flex items-center gap-1.5 truncate">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Bénéfice potentiel</span>
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Bénéf. potentiel</span>
               </span>
-              <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100 whitespace-nowrap">
+              <span className="rounded-full bg-emerald-200/70 px-1.5 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-900 whitespace-nowrap">
                 {stockValuation.marginPercent} %
               </span>
             </div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-white">
+            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-emerald-950">
               +{formatPrice(stockValuation.potentialProfit)}
+            </div>
+          </div>
+
+          <div
+            className={`col-span-2 md:col-span-1 rounded-xl border px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)] ${
+              stockHistoryMetrics.realizedProfit < 0
+                ? 'border-rose-700 bg-rose-700 text-white'
+                : 'border-[#064e3b] bg-[#064e3b] text-white'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-100/90">
+              <span className="flex items-center gap-1.5 truncate">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Bénéf. réalisé</span>
+              </span>
+              <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100 whitespace-nowrap">
+                {stockHistoryMetrics.realizedMarginPercent} %
+              </span>
+            </div>
+            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-white">
+              {stockHistoryMetrics.realizedProfit >= 0 ? '+' : ''}
+              {formatPrice(stockHistoryMetrics.realizedProfit)}
             </div>
           </div>
         </div>
