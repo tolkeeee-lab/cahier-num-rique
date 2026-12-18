@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { StockAlertBanner } from '@/components/stock/StockAlertBanner'
-import { StockToolbar } from '@/components/stock/StockToolbar'
-import { StockTable } from '@/components/stock/StockTable'
+import { StockToolbar, StockSortOption } from '@/components/stock/StockToolbar'
+import { StockTable, ProductPerformanceStats } from '@/components/stock/StockTable'
 import { ProductModal } from '@/components/stock/ProductModal'
 import { RestockAdvisorModal } from '@/components/stock/RestockAdvisorModal'
 import { ProductMergeModal } from '@/components/stock/ProductMergeModal'
@@ -110,6 +110,7 @@ export function StockManager({
   const [categoryFilter, setCategoryFilter] = useState('TOUT')
   const [isLowStockOnly, setIsLowStockOnly] = useState(false)
   const [periodFilter, setPeriodFilter] = useState<'all' | 'month' | '7d' | 'today'>('all')
+  const [sortBy, setSortBy] = useState<StockSortOption>('default')
   const [addedToShoppingCount, setAddedToShoppingCount] = useState<number | null>(null)
 
   // State pour ProductModal
@@ -933,6 +934,7 @@ export function StockManager({
     let totalHistoricalPurchases = 0
     let realizedRevenue = 0
     let realizedCost = 0
+    const productStats: Record<string, ProductPerformanceStats> = {}
 
     for (const s of sourceSales) {
       if (s.status === 'crossed_out') continue
@@ -981,16 +983,28 @@ export function StockManager({
         for (const art of s.articles) {
           const artName = (art.name || '').toLowerCase().trim()
           if (!artName) continue
-          const prod = scopedProducts.find((p) => p.name.toLowerCase().trim() === artName)
-          if (!prod || !(prod.unit_cost > 0)) continue
+          const prod = products.find((p) => p.name.toLowerCase().trim() === artName)
+          if (!prod) continue
 
           const qty = Number(art.quantity || 1)
           const piecesSold = Number(art.pieces_count || qty)
           const lineRevenue = Number(art.unit_price || 0) * qty
-          const lineCost = getItemPurchaseValue({ ...prod, current_stock: piecesSold } as any)
+          const lineCost = prod.unit_cost > 0
+            ? getItemPurchaseValue({ ...prod, current_stock: piecesSold } as any)
+            : 0
+          const lineProfit = prod.unit_cost > 0 ? Math.round(lineRevenue - lineCost) : 0
 
-          realizedRevenue += lineRevenue
-          realizedCost += lineCost
+          if (!productStats[artName]) {
+            productStats[artName] = { qtySold: 0, revenue: 0, profit: 0 }
+          }
+          productStats[artName].qtySold += piecesSold
+          productStats[artName].revenue += lineRevenue
+          productStats[artName].profit += lineProfit
+
+          if (prod.unit_cost > 0 && (!isScopeFiltered || scopedNameSet.has(artName))) {
+            realizedRevenue += lineRevenue
+            realizedCost += lineCost
+          }
         }
       }
     }
@@ -1003,8 +1017,33 @@ export function StockManager({
       totalHistoricalPurchases,
       realizedProfit,
       realizedMarginPercent,
+      productStats,
     }
-  }, [sales, shopId, scopedProducts, isScopeFiltered, periodFilter])
+  }, [sales, shopId, products, scopedProducts, isScopeFiltered, periodFilter])
+
+  const sortedProducts = useMemo(() => {
+    if (sortBy === 'default') return filteredProducts
+    const statsMap = stockHistoryMetrics.productStats
+    return [...filteredProducts].sort((a, b) => {
+      if (sortBy === 'stock_desc') {
+        const stockA = a.current_stock ?? a.initial_stock ?? 0
+        const stockB = b.current_stock ?? b.initial_stock ?? 0
+        return stockB - stockA
+      }
+      const statA = statsMap[a.name.toLowerCase().trim()] || { qtySold: 0, revenue: 0, profit: 0 }
+      const statB = statsMap[b.name.toLowerCase().trim()] || { qtySold: 0, revenue: 0, profit: 0 }
+      if (sortBy === 'qty_sold_desc') {
+        return (statB.qtySold - statA.qtySold) || (statB.revenue - statA.revenue)
+      }
+      if (sortBy === 'revenue_desc') {
+        return (statB.revenue - statA.revenue) || (statB.qtySold - statA.qtySold)
+      }
+      if (sortBy === 'profit_desc') {
+        return (statB.profit - statA.profit) || (statB.revenue - statA.revenue)
+      }
+      return 0
+    })
+  }, [filteredProducts, sortBy, stockHistoryMetrics.productStats])
 
   const handleMergeProducts = async (sourceId: string, targetId: string) => {
     setMerging(true)
@@ -1233,11 +1272,13 @@ export function StockManager({
         categoryFilter={categoryFilter}
         onCategoryFilterChange={setCategoryFilter}
         categories={categories}
+        sortBy={sortBy}
+        onSortByChange={setSortBy}
         onAddProduct={handleOpenAddModal}
         onOpenBarcodeScanner={() => setShowBarcodeScannerModal(true)}
         onOpenRestockAdvisor={() => setIsRestockModalOpen(true)}
         onOpenCalculator={() => handleOpenCalculator()}
-        onExportCSV={() => exportProductsToCSV(filteredProducts, `Stock_${shopId}`)}
+        onExportCSV={() => exportProductsToCSV(sortedProducts, `Stock_${shopId}`)}
         onClearAllStock={handleClearAllStock}
         hasProducts={products.length > 0}
         isEmployee={isEmployee}
@@ -1249,13 +1290,15 @@ export function StockManager({
       />
 
       <StockTable
-        products={filteredProducts}
+        products={sortedProducts}
         onAdjustStock={handleAdjustStock}
         onEditProduct={handleOpenEditModal}
         onDeleteProduct={handleDeleteProduct}
         onOpenCalculator={handleOpenCalculator}
         onOpenExpressAdjustment={handleOpenExpressAdjustment}
         isEmployee={isEmployee}
+        sortBy={sortBy}
+        productStats={stockHistoryMetrics.productStats}
       />
 
       {isCalculatorOpen && (

@@ -1,5 +1,7 @@
 import React from 'react'
-import { Search, Plus, FileSpreadsheet, Trash2, ShoppingBag, GitMerge, X, Calculator, ScanBarcode } from 'lucide-react'
+import { Search, Plus, FileSpreadsheet, Trash2, ShoppingBag, GitMerge, X, Calculator, ScanBarcode, ArrowUpDown } from 'lucide-react'
+
+export type StockSortOption = 'default' | 'stock_desc' | 'qty_sold_desc' | 'revenue_desc' | 'profit_desc'
 
 interface StockToolbarProps {
   searchQuery: string
@@ -7,6 +9,8 @@ interface StockToolbarProps {
   categoryFilter: string
   onCategoryFilterChange: (cat: string) => void
   categories: string[]
+  sortBy?: StockSortOption
+  onSortByChange?: (sort: StockSortOption) => void
   onAddProduct: () => void
   onOpenBarcodeScanner?: () => void
   onOpenRestockAdvisor?: () => void
@@ -25,6 +29,8 @@ export const StockToolbar: React.FC<StockToolbarProps> = ({
   categoryFilter,
   onCategoryFilterChange,
   categories,
+  sortBy = 'default',
+  onSortByChange,
   onAddProduct,
   onOpenBarcodeScanner,
   onOpenRestockAdvisor,
@@ -78,20 +84,44 @@ export const StockToolbar: React.FC<StockToolbarProps> = ({
         )}
       </div>
 
-      {/* Ligne 2 : Catégorie + Outils sobres sans débordement */}
+      {/* Ligne 2 : Catégorie + Classement + Outils sobres sans débordement */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <select
-          value={categoryFilter}
-          onChange={(e) => onCategoryFilterChange(e.target.value)}
-          className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs text-stone-800 font-medium focus:outline-none focus:border-emerald-700 cursor-pointer"
-        >
-          <option value="TOUT">Toutes les catégories</option>
-          {categories.map((cat, idx) => (
-            <option key={idx} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={categoryFilter}
+            onChange={(e) => onCategoryFilterChange(e.target.value)}
+            className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs text-stone-800 font-medium focus:outline-none focus:border-emerald-700 cursor-pointer"
+          >
+            <option value="TOUT">Toutes les catégories</option>
+            {categories.map((cat, idx) => (
+              <option key={idx} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+
+          {onSortByChange && (
+            <div className="relative inline-flex items-center">
+              <ArrowUpDown className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 pointer-events-none" strokeWidth={1.75} />
+              <select
+                value={sortBy}
+                onChange={(e) => onSortByChange(e.target.value as StockSortOption)}
+                className={`pl-7 pr-2.5 py-1.5 rounded-lg text-xs font-medium focus:outline-none focus:border-emerald-700 cursor-pointer border transition-colors ${
+                  sortBy !== 'default'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                    : 'bg-white border-stone-200 text-stone-800'
+                }`}
+                title="Classer les produits"
+              >
+                <option value="default">Classement : Défaut</option>
+                <option value="stock_desc">Top Quantité en stock</option>
+                <option value="qty_sold_desc">Top Quantité vendue</option>
+                <option value="revenue_desc">Top Chiffre d&apos;affaires</option>
+                {!isEmployee && <option value="profit_desc">Top Bénéfice</option>}
+              </select>
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
           {onOpenBarcodeScanner && !isEmployee && (

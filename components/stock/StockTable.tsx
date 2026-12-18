@@ -3,7 +3,14 @@
 import React from 'react'
 import { formatPrice } from '@/lib/penUtils'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
+import type { StockSortOption } from '@/components/stock/StockToolbar'
 import { Plus, Minus, Edit3, Trash2, Calculator, PackagePlus, PackageMinus, Package } from 'lucide-react'
+
+export interface ProductPerformanceStats {
+  qtySold: number
+  revenue: number
+  profit: number
+}
 
 interface Product {
   id: string
@@ -31,6 +38,8 @@ interface StockTableProps {
   onOpenCalculator?: (product: Product) => void
   onOpenExpressAdjustment?: (product: Product, type: 'in' | 'out') => void
   isEmployee?: boolean
+  sortBy?: StockSortOption
+  productStats?: Record<string, ProductPerformanceStats>
 }
 
 export const StockTable: React.FC<StockTableProps> = ({
@@ -41,6 +50,8 @@ export const StockTable: React.FC<StockTableProps> = ({
   onOpenCalculator,
   onOpenExpressAdjustment,
   isEmployee = false,
+  sortBy = 'default',
+  productStats,
 }) => {
   if (products.length === 0) {
     return (
@@ -54,7 +65,7 @@ export const StockTable: React.FC<StockTableProps> = ({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-      {products.map((prod) => {
+      {products.map((prod, idx) => {
         const currentStock = prod.current_stock ?? prod.initial_stock ?? 0
         const isLow = currentStock <= (prod.alert_threshold ?? 5) && currentStock > 0
         const isOutOfStock = currentStock <= 0
@@ -67,6 +78,8 @@ export const StockTable: React.FC<StockTableProps> = ({
               : getItemPurchaseValue({ ...prod, current_stock: prod.multiplier } as any))
           : (prod.unit_cost || 0)
         const packLabel = (prod.packaging_name || 'carton').trim()
+        const isRanked = sortBy !== 'default'
+        const stats = productStats?.[prod.name.toLowerCase().trim()] || { qtySold: 0, revenue: 0, profit: 0 }
 
         return (
           <div
@@ -82,9 +95,24 @@ export const StockTable: React.FC<StockTableProps> = ({
             {/* Ligne 1 : Nom + Catégorie | Stepper Stock */}
             <div className="flex items-start justify-between gap-2.5">
               <div className="min-w-0 space-y-1">
-                <p className="font-semibold text-sm text-stone-900 leading-snug truncate">
-                  {prod.name}
-                </p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {isRanked && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md font-mono tabular-nums text-[11px] font-bold border flex-shrink-0 ${
+                        idx === 0
+                          ? 'bg-amber-100 text-amber-950 border-amber-300'
+                          : idx === 1
+                          ? 'bg-stone-200/80 text-stone-800 border-stone-300'
+                          : 'bg-white text-stone-600 border-stone-200'
+                      }`}
+                    >
+                      #{idx + 1}
+                    </span>
+                  )}
+                  <p className="font-semibold text-sm text-stone-900 leading-snug truncate">
+                    {prod.name}
+                  </p>
+                </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-600 text-[11px] font-medium">
                     {prod.category || 'Divers'}
@@ -161,6 +189,35 @@ export const StockTable: React.FC<StockTableProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Ligne 2b : Statistiques de classement (uniquement lorsqu'un classement est actif) */}
+            {isRanked && (
+              <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-200/80 text-[11px]">
+                <span className={sortBy === 'qty_sold_desc' ? 'font-bold text-emerald-950' : 'text-stone-600'}>
+                  Vendus : <span className="font-mono tabular-nums">{stats.qtySold.toLocaleString('fr-FR')} u</span>
+                </span>
+                <span className={sortBy === 'revenue_desc' ? 'font-bold text-blue-950' : 'text-stone-600'}>
+                  CA : <span className="font-mono tabular-nums">{formatPrice(stats.revenue)}</span>
+                </span>
+                {!isEmployee && (
+                  <span
+                    className={
+                      sortBy === 'profit_desc'
+                        ? 'font-bold text-emerald-900'
+                        : stats.profit < 0
+                        ? 'text-rose-700'
+                        : 'text-emerald-800'
+                    }
+                  >
+                    Bénéf :{' '}
+                    <span className="font-mono tabular-nums">
+                      {stats.profit >= 0 ? '+' : ''}
+                      {formatPrice(stats.profit)}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Ligne 3 : Actions rapides propres */}
             <div className="flex items-center justify-between gap-1.5 pt-0.5">
