@@ -23,6 +23,7 @@ import { formatPrice } from '@/lib/penUtils'
 import { audioFeedback } from '@/lib/audioFeedback'
 import { VoiceInputButton } from '@/components/sales/VoiceInputButton'
 import { StockFormState } from './types'
+import { CATEGORIES } from './stockUtils'
 
 export interface FinancialImpactOption {
   type: 'none' | 'cash_expense' | 'supplier_credit'
@@ -589,8 +590,23 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
                 placeholder="Ex: Savon BF"
                 className="w-full font-bold text-xs text-amber-950 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 focus:border-amber-600 focus:ring-1 focus:ring-amber-400 outline-none"
               />
-              <div className="text-[10px] text-gray-500 truncate">
-                Catégorie : <span className="text-amber-900 font-semibold">{activeData.category}</span>
+              <div className="flex items-center gap-1.5 text-[10px] text-amber-900/80">
+                <span className="flex-shrink-0">Catégorie :</span>
+                <select
+                  value={activeData.category}
+                  onChange={(e) => setOverrides((prev) => ({ ...prev, category: e.target.value }))}
+                  className="flex-1 min-w-0 bg-white border border-amber-200 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-amber-950 focus:border-amber-600 outline-none cursor-pointer"
+                  title="Choisir la catégorie du produit"
+                >
+                  {!CATEGORIES.includes(activeData.category) && activeData.category && (
+                    <option value={activeData.category}>{activeData.category}</option>
+                  )}
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
