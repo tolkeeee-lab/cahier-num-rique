@@ -151,20 +151,51 @@ export function DebtsBook({
       const name = (s.client_name || s.client || '').trim().toLowerCase()
       if (!name) continue
       const key = `${isSuppOp ? 'supplier' : 'client'}:${name}`
-      const amount =
-        s.type === 'payment_client' || s.type === 'payment_supplier'
-          ? Number(s.paid ?? s.paid_amount ?? s.total ?? s.total_amount ?? 0)
-          : Number(s.debt ?? s.debt_amount ?? s.total ?? s.total_amount ?? 0)
       const arr = map.get(key) || []
-      arr.push({
-        id: s.id,
-        date: s.date || '',
-        time: s.time || '',
-        type: s.type,
-        amount,
-        notes: s.notes || '',
-        articles: Array.isArray(s.articles) ? s.articles : [],
-      })
+      if (s.type === 'sale_credit' || s.type === 'purchase_credit') {
+        const initialPaid = Number(s.paid ?? s.paid_amount ?? 0)
+        const invoiceTotal = Number(s.total ?? s.total_amount ?? 0)
+        if (initialPaid > 0 && invoiceTotal > initialPaid) {
+          arr.push({
+            id: s.id,
+            date: s.date || '',
+            time: s.time || '',
+            type: s.type,
+            amount: invoiceTotal,
+            notes: s.notes || '',
+            articles: Array.isArray(s.articles) ? s.articles : [],
+          })
+          arr.push({
+            id: `${s.id}:acompte`,
+            date: s.date || '',
+            time: s.time || '',
+            type: s.type === 'purchase_credit' ? 'payment_supplier' : 'payment_client',
+            amount: initialPaid,
+            notes: 'Acompte versé à l’achat',
+            articles: [],
+          })
+        } else {
+          arr.push({
+            id: s.id,
+            date: s.date || '',
+            time: s.time || '',
+            type: s.type,
+            amount: Number(s.debt ?? s.debt_amount ?? invoiceTotal),
+            notes: s.notes || '',
+            articles: Array.isArray(s.articles) ? s.articles : [],
+          })
+        }
+      } else {
+        arr.push({
+          id: s.id,
+          date: s.date || '',
+          time: s.time || '',
+          type: s.type,
+          amount: Number(s.paid ?? s.paid_amount ?? s.total ?? s.total_amount ?? 0),
+          notes: s.notes || '',
+          articles: Array.isArray(s.articles) ? s.articles : [],
+        })
+      }
       map.set(key, arr)
     }
     return map

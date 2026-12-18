@@ -120,15 +120,48 @@ export async function GET(request: NextRequest) {
           const legacyOwed = clientDebts.reduce((sum, d: any) => sum + (d.amount_owed || 0), 0)
           const legacyPaid = clientDebts.reduce((sum, d: any) => sum + (d.paid_amount || 0), 0)
           
-          const history = (cSales || []).filter((s: any) => (s.client_name || '').toLowerCase().trim() === lowerName && s.status !== 'crossed_out').map((s: any) => ({
-            id: s.id || randomUUID(), date: s.date || '', time: s.time || '',
-            description: s.type === 'sale_credit' ? `Achat à crédit: ${s.notes || 'Articles divers'}` : 'Remboursement crédit',
-            amount: s.type === 'sale_credit' ? s.debt_amount : -s.paid_amount
-          }))
+          const history: Array<{ id: string; date: string; time: string; description: string; amount: number }> = []
+          for (const s of (cSales || []).filter((s: any) => (s.client_name || '').toLowerCase().trim() === lowerName && s.status !== 'crossed_out')) {
+            if (s.type === 'sale_credit') {
+              const initPaid = Number(s.paid_amount || 0)
+              const invTotal = Number(s.total_amount || 0)
+              if (initPaid > 0 && invTotal > initPaid) {
+                history.push({
+                  id: s.id || randomUUID(),
+                  date: s.date || '',
+                  time: s.time || '',
+                  description: `Achat à crédit: ${s.notes || 'Articles divers'}`,
+                  amount: invTotal,
+                })
+                history.push({
+                  id: `${s.id || randomUUID()}:acompte`,
+                  date: s.date || '',
+                  time: s.time || '',
+                  description: 'Acompte versé à l’achat',
+                  amount: -initPaid,
+                })
+              } else {
+                history.push({
+                  id: s.id || randomUUID(),
+                  date: s.date || '',
+                  time: s.time || '',
+                  description: `Achat à crédit: ${s.notes || 'Articles divers'}`,
+                  amount: Number(s.debt_amount || 0),
+                })
+              }
+            } else {
+              history.push({
+                id: s.id || randomUUID(),
+                date: s.date || '',
+                time: s.time || '',
+                description: 'Remboursement crédit',
+                amount: -Number(s.paid_amount || 0),
+              })
+            }
+          }
           const salesOwed = history.reduce((sum, h) => sum + (h.amount > 0 ? h.amount : 0), 0)
-          const initialDownPayments = (cSales || []).filter((s: any) => (s.client_name || '').toLowerCase().trim() === lowerName && s.status !== 'crossed_out' && s.type === 'sale_credit').reduce((sum, s: any) => sum + (s.paid_amount || 0), 0)
-          const salesPaid = history.reduce((sum, h) => sum + (h.amount < 0 ? Math.abs(h.amount) : 0), 0) + initialDownPayments
-          const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid + initialDownPayments)
+          const salesPaid = history.reduce((sum, h) => sum + (h.amount < 0 ? Math.abs(h.amount) : 0), 0)
+          const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid)
 
           return {
             id: clientDebts[0]?.id || `client:${lowerName}`,
@@ -163,15 +196,48 @@ export async function GET(request: NextRequest) {
           const legacyOwed = supplierDebts.reduce((sum, d: any) => sum + (d.amount_owed || 0), 0)
           const legacyPaid = supplierDebts.reduce((sum, d: any) => sum + (d.paid_amount || 0), 0)
           
-          const history = (sSales || []).filter((s: any) => (s.client_name || '').toLowerCase().trim() === lowerName && s.status !== 'crossed_out').map((s: any) => ({
-            id: s.id, date: s.date, time: s.time,
-            description: s.type === 'purchase_credit' ? `Achat à crédit: ${s.notes || 'Articles divers'}` : 'Remboursement fournisseur',
-            amount: s.type === 'purchase_credit' ? s.debt_amount : -s.paid_amount
-          }))
+          const history: Array<{ id: string; date: string; time: string; description: string; amount: number }> = []
+          for (const s of (sSales || []).filter((s: any) => (s.client_name || '').toLowerCase().trim() === lowerName && s.status !== 'crossed_out')) {
+            if (s.type === 'purchase_credit') {
+              const initPaid = Number(s.paid_amount || 0)
+              const invTotal = Number(s.total_amount || 0)
+              if (initPaid > 0 && invTotal > initPaid) {
+                history.push({
+                  id: s.id,
+                  date: s.date,
+                  time: s.time,
+                  description: `Achat à crédit: ${s.notes || 'Articles divers'}`,
+                  amount: invTotal,
+                })
+                history.push({
+                  id: `${s.id}:acompte`,
+                  date: s.date,
+                  time: s.time,
+                  description: 'Acompte versé à l’achat',
+                  amount: -initPaid,
+                })
+              } else {
+                history.push({
+                  id: s.id,
+                  date: s.date,
+                  time: s.time,
+                  description: `Achat à crédit: ${s.notes || 'Articles divers'}`,
+                  amount: Number(s.debt_amount || 0),
+                })
+              }
+            } else {
+              history.push({
+                id: s.id,
+                date: s.date,
+                time: s.time,
+                description: 'Remboursement fournisseur',
+                amount: -Number(s.paid_amount || 0),
+              })
+            }
+          }
           const salesOwed = history.reduce((sum, h) => sum + (h.amount > 0 ? h.amount : 0), 0)
-          const suppInitialDownPayments = (sSales || []).filter((s: any) => (s.client_name || '').toLowerCase().trim() === lowerName && s.status !== 'crossed_out' && s.type === 'purchase_credit').reduce((sum, s: any) => sum + (s.paid_amount || 0), 0)
-          const salesPaid = history.reduce((sum, h) => sum + (h.amount < 0 ? Math.abs(h.amount) : 0), 0) + suppInitialDownPayments
-          const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid + suppInitialDownPayments)
+          const salesPaid = history.reduce((sum, h) => sum + (h.amount < 0 ? Math.abs(h.amount) : 0), 0)
+          const totalAmountOwed = (legacyOwed - legacyPaid) + (salesOwed - salesPaid)
 
           return {
             id: supplierDebts[0]?.id || `supplier:${lowerName}`,
