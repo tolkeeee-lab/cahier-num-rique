@@ -96,17 +96,21 @@ export function CashClosingModal({
     }
 
     const todayIso = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Porto-Novo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+    const priorSales = sales.filter(s => s.status !== 'crossed_out' && s.date < todayIso)
+    const priorBalance = Math.max(0, Math.round(calculateCash(priorSales)))
+    const lastPrevClosing = closings.find(c => c.date < todayIso && c.actual_cash > 0)
+    const autoOpening = priorBalance > 0 ? priorBalance : (lastPrevClosing?.actual_cash || 0)
+
     const existingToday = closings.find(c => c.date === todayIso)
     if (existingToday) {
-      if (existingToday.opening_cash > 0) setOpeningCashInput(String(existingToday.opening_cash))
+      setOpeningCashInput(
+        existingToday.opening_cash > 0
+          ? String(existingToday.opening_cash)
+          : (autoOpening > 0 ? String(autoOpening) : '0')
+      )
       if (existingToday.actual_cash > 0) setActualCashInput(String(existingToday.actual_cash))
       if (existingToday.notes) setNotesInput(existingToday.notes)
     } else {
-      // Pré-remplir automatiquement le fond de caisse du matin avec le solde réel laissé la veille
-      const priorSales = sales.filter(s => s.status !== 'crossed_out' && s.date < todayIso)
-      const priorBalance = Math.max(0, Math.round(calculateCash(priorSales)))
-      const lastPrevClosing = closings.find(c => c.date < todayIso && c.actual_cash > 0)
-      const autoOpening = priorBalance > 0 ? priorBalance : (lastPrevClosing?.actual_cash || 0)
       setOpeningCashInput(autoOpening > 0 ? String(autoOpening) : '0')
       setActualCashInput('')
       setNotesInput('')
