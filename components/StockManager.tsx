@@ -12,6 +12,8 @@ import { RealValueCalculatorModal } from '@/components/stock/RealValueCalculator
 import { ExpressAdjustmentModal } from '@/components/stock/ExpressAdjustmentModal'
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
 import { StockFormState } from '@/components/stock/types'
+import { getItemPurchaseValue, formatPrice } from '@/components/stock/stockUtils'
+import { Package, Tag, TrendingUp } from 'lucide-react'
 import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
@@ -863,6 +865,27 @@ export function StockManager({
     return findDuplicateCandidates(products.map(p => ({ id: p.id, name: p.name, category: p.category })))
   }, [products])
 
+  const stockValuation = useMemo(() => {
+    let totalUnits = 0
+    let purchaseValue = 0
+    let salesValue = 0
+
+    for (const p of products) {
+      if (p.stock_tracked === false || (p as any).is_unlimited) continue
+      const stockQty = Math.max(0, p.current_stock ?? p.initial_stock ?? 0)
+      if (stockQty > 0 && stockQty < 999900) {
+        totalUnits += stockQty
+        purchaseValue += getItemPurchaseValue({ ...p, current_stock: stockQty } as any)
+        salesValue += Math.round(stockQty * (p.unit_price || 0))
+      }
+    }
+
+    const potentialProfit = Math.max(0, salesValue - purchaseValue)
+    const marginPercent = salesValue > 0 ? Math.round((potentialProfit / salesValue) * 100) : 0
+
+    return { totalUnits, purchaseValue, salesValue, potentialProfit, marginPercent }
+  }, [products])
+
   const handleMergeProducts = async (sourceId: string, targetId: string) => {
     setMerging(true)
     try {
@@ -913,6 +936,53 @@ export function StockManager({
 
   return (
     <div className="space-y-4">
+      {!isEmployee && products.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-amber-900/80">
+              <span className="flex items-center gap-1.5">
+                <Package className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.75} />
+                Valeur d&apos;achat
+              </span>
+              <span className="font-mono tabular-nums text-[11px] text-amber-800/80">
+                {products.length} réf. · {stockValuation.totalUnits.toLocaleString('fr-FR')} u
+              </span>
+            </div>
+            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-amber-950">
+              {formatPrice(stockValuation.purchaseValue)}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-blue-300/80 bg-blue-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-blue-900/80">
+              <span className="flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-blue-700" strokeWidth={1.75} />
+                Valeur de revente
+              </span>
+              <span className="text-[11px] text-blue-800/75">Au détail</span>
+            </div>
+            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-blue-950">
+              {formatPrice(stockValuation.salesValue)}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#064e3b] bg-[#064e3b] px-3.5 py-2.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)]">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-emerald-100/90">
+              <span className="flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-300" strokeWidth={1.75} />
+                Bénéfice potentiel
+              </span>
+              <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100">
+                {stockValuation.marginPercent} %
+              </span>
+            </div>
+            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-white">
+              +{formatPrice(stockValuation.potentialProfit)}
+            </div>
+          </div>
+        </div>
+      )}
+
       <StockAlertBanner
         lowStockCount={lowStockCount}
         outOfStockCount={outOfStockCount}
