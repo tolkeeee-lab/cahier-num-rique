@@ -18,6 +18,7 @@ import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
   saveOfflineProduct,
+  markProductAsSynced,
   deleteOfflineProduct,
   getOfflineSales,
   getOfflineProducts,
@@ -515,7 +516,7 @@ export function StockManager({
               ...savedData.product,
               current_stock: savedData.product.current_stock ?? savedData.product.initial_stock ?? newTotalStock,
             }
-            saveOfflineProduct(shopId, syncedProd as any)
+            markProductAsSynced(shopId, finalProduct.id, syncedProd)
             setProducts(prev => prev.map(p =>
               p.id === finalProduct.id || p.id === syncedProd.id || p.name.toLowerCase() === syncedProd.name.toLowerCase()
                 ? syncedProd

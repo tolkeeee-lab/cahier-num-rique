@@ -710,6 +710,29 @@ export function getOfflineStats(shopId: string): {
 
 // ─── Opérations sur les Produits (Catalogue Stock) ───────────────────────────
 
+// Déduplication canonique par nom normalisé : un produit synchronisé (UUID) remplace toujours un fantôme temporaire `stk_`
+function dedupeOfflineProducts(list: OfflineProduct[]): OfflineProduct[] {
+  const byKey = new Map<string, OfflineProduct>()
+  for (const rawItem of list) {
+    const item = sanitizeProductData(rawItem as any)
+    const key = normalizeProductName(item.name || '').toLowerCase().trim() || item.id
+    const existing = byKey.get(key)
+    if (!existing) {
+      byKey.set(key, item)
+      continue
+    }
+    const existingIsTemp = typeof existing.id === 'string' && existing.id.startsWith('stk_')
+    const nextIsTemp = typeof item.id === 'string' && item.id.startsWith('stk_')
+    // Si l'existant est temporaire et le nouveau est synchronisé (UUID), ou si même statut, le plus récent gagne
+    if (existingIsTemp && !nextIsTemp) {
+      byKey.set(key, item)
+    } else if (existingIsTemp === nextIsTemp) {
+      byKey.set(key, item)
+    }
+  }
+  return Array.from(byKey.values())
+}
+
 export function getOfflineProducts(shopId: string): OfflineProduct[] {
   if (!shopId) return []
   const cached = _productsCache.get(shopId)
@@ -731,7 +754,7 @@ export function getOfflineProducts(shopId: string): OfflineProduct[] {
     for (const p of primaryRaw) if (p.id) map.set(p.id, p)
     raw = Array.from(map.values())
   }
-  const clean = raw.map(p => sanitizeProductData(p as any))
+  const clean = dedupeOfflineProducts(raw)
   if (clean.length > 0) {
     _productsCache.set(shopId, clean)
   }
@@ -741,7 +764,7 @@ export function getOfflineProducts(shopId: string): OfflineProduct[] {
 export async function getOfflineProductsAsync(shopId: string): Promise<OfflineProduct[]> {
   const products = await idbGetProducts(shopId)
   if (products && products.length > 0) {
-    const clean = products.map(p => sanitizeProductData(p as any))
+    const clean = dedupeOfflineProducts(products)
     _productsCache.set(shopId, clean)
     return clean
   }
@@ -749,7 +772,7 @@ export async function getOfflineProductsAsync(shopId: string): Promise<OfflinePr
 }
 
 export function replaceOfflineProducts(shopId: string, products: OfflineProduct[]): void {
-  const clean = products.map(p => sanitizeProductData(p as any))
+  const clean = dedupeOfflineProducts(products)
   _productsCache.set(shopId, clean)
   writeJson(productsKey(shopId), clean)
   idbReplaceProducts(shopId, clean).catch(() => {})
@@ -766,16 +789,24 @@ export function saveOfflineProduct(shopId: string, product: OfflineProduct): voi
   if (cleanProduct.is_synced === undefined) {
     cleanProduct.is_synced = !cleanProduct.id.startsWith('stk_')
   }
-  const products = [...getOfflineProducts(shopId)]
-  const idx = products.findIndex((p) => p.id === cleanProduct.id)
-  if (idx !== -1) {
-    products[idx] = cleanProduct
-  } else {
-    products.push(cleanProduct)
-  }
+  const normName = normalizeProductName(cleanProduct.name || '').toLowerCase().trim()
+  const existingList = getOfflineProducts(shopId)
+  const staleIds: string[] = []
+  const filtered = existingList.filter((p) => {
+    const sameId = p.id === cleanProduct.id
+    const sameName = Boolean(normName) && normalizeProductName(p.name || '').toLowerCase().trim() === normName
+    if (sameName && !sameId) {
+      staleIds.push(p.id)
+    }
+    return !sameId && !sameName
+  })
+  const products = [cleanProduct, ...filtered]
   _productsCache.set(shopId, products)
   writeJson(productsKey(shopId), products)
   idbSaveProduct(cleanProduct).catch(() => {})
+  for (const oldId of staleIds) {
+    idbDeleteProduct(oldId).catch(() => {})
+  }
 }
 
 export function getPendingOfflineProducts(shopId: string): OfflineProduct[] {
@@ -783,19 +814,24 @@ export function getPendingOfflineProducts(shopId: string): OfflineProduct[] {
 }
 
 export function markProductAsSynced(shopId: string, oldId: string, serverProduct: any): void {
-  const products = [...getOfflineProducts(shopId)]
   const updatedProduct = sanitizeProductData({ ...serverProduct, is_synced: true, sync_error: undefined })
-  const idx = products.findIndex((p) => p.id === oldId || p.name.toLowerCase().trim() === updatedProduct.name.toLowerCase().trim())
-  if (idx !== -1) {
-    products[idx] = updatedProduct
-  } else {
-    products.push(updatedProduct)
-  }
+  const normName = normalizeProductName(updatedProduct.name || '').toLowerCase().trim()
+  const existingList = getOfflineProducts(shopId)
+  const staleIds = new Set<string>()
+  if (oldId && oldId !== updatedProduct.id) staleIds.add(oldId)
+  const filtered = existingList.filter((p) => {
+    const sameId = p.id === oldId || p.id === updatedProduct.id
+    const sameName = Boolean(normName) && normalizeProductName(p.name || '').toLowerCase().trim() === normName
+    if (sameName && p.id !== updatedProduct.id) staleIds.add(p.id)
+    return !sameId && !sameName
+  })
+  const products = [updatedProduct, ...filtered]
   _productsCache.set(shopId, products)
+  writeJson(productsKey(shopId), products)
   idbSaveProduct(updatedProduct).catch(() => {})
-  if (oldId !== updatedProduct.id) {
-    idbDeleteProduct(oldId).catch(() => {})
-  }
+  staleIds.forEach((idToDel) => {
+    idbDeleteProduct(idToDel).catch(() => {})
+  })
 }
 
 export function deleteOfflineProduct(shopId: string, productId: string, productName?: string): void {
