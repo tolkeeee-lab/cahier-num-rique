@@ -279,11 +279,11 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
   // La table se déplie dès qu'un nom commence à être saisi (>= 2 caractères)
   const isTableUnfolded = inputText.trim().length >= 2 || (activeData.name && activeData.name.trim().length >= 2)
 
-  // Calcul de marge unitaire et bénéfice total attendu
+  // Calcul de marge unitaire et bénéfice total attendu (marge commerciale cohérente avec Bilan & Paliers)
   const profitMetrics = useMemo(() => {
     if (activeData.unit_price > 0 && activeData.unit_cost > 0) {
       const marginUnit = activeData.unit_price - activeData.unit_cost
-      const marginPercent = Math.round((marginUnit / activeData.unit_cost) * 100)
+      const marginPercent = Math.round((marginUnit / activeData.unit_price) * 100)
       const totalExpectedProfit = marginUnit * (activeData.initial_stock || 1)
       return { marginUnit, marginPercent, totalExpectedProfit }
     }
@@ -309,6 +309,7 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
     if (!inputText.trim()) {
       setOverrides({})
       setIsPackagingCarton(false)
+      setFinancialImpactType('cash_expense')
       setSupplierName('')
     }
   }, [inputText])
@@ -380,6 +381,7 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
       setInputText('')
       setOverrides({})
       setIsPackagingCarton(false)
+      setFinancialImpactType('cash_expense')
       setSupplierName('')
       if (inputRef.current) inputRef.current.focus()
     } finally {
@@ -830,9 +832,8 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
             </div>
           </div>
 
-          {/* ── BARRE PALIERS GROS & LOTS DÉGRESSIFS ── */}
-          {(isPackagingCarton || activeData.lot_quantity > 0) && (
-            <div className="bg-amber-50/50 border-t border-amber-200 px-3 py-2 flex items-center gap-2 flex-wrap text-xs font-mono">
+          {/* ── BARRE PALIERS GROS & LOTS DÉGRESSIFS (TOUJOURS ACCESSIBLE) ── */}
+          <div className="bg-amber-50/50 border-t border-amber-200 px-3 py-2 flex items-center gap-2 flex-wrap text-xs font-mono">
               <span className="text-[10px] text-amber-900 font-semibold uppercase flex items-center gap-1">
                 <Layers className="w-3 h-3 text-amber-700" />
                 <span>Paliers & Gros :</span>
@@ -945,7 +946,6 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
                 <span className="text-[10px] text-gray-400">F</span>
               </div>
             </div>
-          )}
 
           {/* ── MODULE DE LIAISON TRÉSORERIE & CAISSE (SI COÛT D'ACHAT DÉTECTÉ) ── */}
           {totalBatchCost > 0 && (

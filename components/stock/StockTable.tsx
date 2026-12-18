@@ -70,7 +70,7 @@ export const StockTable: React.FC<StockTableProps> = ({
         const isLow = currentStock <= (prod.alert_threshold ?? 5) && currentStock > 0
         const isOutOfStock = currentStock <= 0
         const margin = prod.unit_cost > 0 && prod.unit_price > 0 ? prod.unit_price - prod.unit_cost : null
-        const marginPct = margin !== null && prod.unit_cost > 0 ? Math.round((margin / prod.unit_cost) * 100) : null
+        const marginPct = margin !== null && prod.unit_price > 0 ? Math.round((margin / prod.unit_price) * 100) : null
         const hasWholesalePack = Boolean(prod.multiplier && prod.multiplier > 1)
         const wholesaleBuyPrice = hasWholesalePack
           ? (prod.package_cost && prod.package_cost > 0
