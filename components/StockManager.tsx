@@ -13,7 +13,7 @@ import { ExpressAdjustmentModal } from '@/components/stock/ExpressAdjustmentModa
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
 import { StockFormState } from '@/components/stock/types'
 import { getItemPurchaseValue, formatPrice } from '@/components/stock/stockUtils'
-import { CheckCircle2, History, Package, Tag, TrendingUp } from 'lucide-react'
+import { CheckCircle2, History, Package, Tag, TrendingUp, X } from 'lucide-react'
 import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
@@ -66,6 +66,9 @@ interface StockManagerProps {
     type?: string
     status?: string
     pen_color?: string
+    date?: string
+    created_at?: string
+    notes?: string
     total?: number
     total_amount?: number
     paid?: number
@@ -106,6 +109,7 @@ export function StockManager({
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('TOUT')
   const [isLowStockOnly, setIsLowStockOnly] = useState(false)
+  const [periodFilter, setPeriodFilter] = useState<'all' | 'month' | '7d' | 'today'>('all')
   const [addedToShoppingCount, setAddedToShoppingCount] = useState<number | null>(null)
 
   // State pour ProductModal
@@ -881,12 +885,15 @@ export function StockManager({
     return findDuplicateCandidates(products.map(p => ({ id: p.id, name: p.name, category: p.category })))
   }, [products])
 
+  const isScopeFiltered = Boolean(searchQuery.trim() || categoryFilter !== 'TOUT' || isLowStockOnly)
+  const scopedProducts = isScopeFiltered ? filteredProducts : products
+
   const stockValuation = useMemo(() => {
     let totalUnits = 0
     let purchaseValue = 0
     let salesValue = 0
 
-    for (const p of products) {
+    for (const p of scopedProducts) {
       if (p.stock_tracked === false || (p as any).is_unlimited) continue
       const stockQty = Math.max(0, p.current_stock ?? p.initial_stock ?? 0)
       if (stockQty > 0 && stockQty < 999900) {
@@ -900,17 +907,36 @@ export function StockManager({
     const marginPercent = salesValue > 0 ? Math.round((potentialProfit / salesValue) * 100) : 0
 
     return { totalUnits, purchaseValue, salesValue, potentialProfit, marginPercent }
-  }, [products])
+  }, [scopedProducts])
 
-  // Cumul historique des achats + bénéfice réalisé sur le stock vendu depuis la création
+  // Cumul historique des achats + bénéfice réalisé (filtrés par période ET par catégorie/recherche)
   const stockHistoryMetrics = useMemo(() => {
     const sourceSales = sales && sales.length > 0 ? sales : getOfflineSales(shopId)
+    const todayStr = getTodayDateString()
+    const monthPrefix = todayStr.slice(0, 7)
+    const d7 = new Date()
+    d7.setDate(d7.getDate() - 6)
+    const sevenDaysAgoStr = `${d7.getFullYear()}-${String(d7.getMonth() + 1).padStart(2, '0')}-${String(d7.getDate()).padStart(2, '0')}`
+
+    const scopedNameSet = new Set(scopedProducts.map((p) => p.name.toLowerCase().trim()))
+
+    const matchesPeriod = (s: { date?: string; created_at?: string }) => {
+      if (periodFilter === 'all') return true
+      const saleDate = (s.date || (s.created_at ? s.created_at.slice(0, 10) : '')).slice(0, 10)
+      if (!saleDate) return false
+      if (periodFilter === 'today') return saleDate === todayStr
+      if (periodFilter === 'month') return saleDate.startsWith(monthPrefix)
+      if (periodFilter === '7d') return saleDate >= sevenDaysAgoStr
+      return true
+    }
+
     let totalHistoricalPurchases = 0
     let realizedRevenue = 0
     let realizedCost = 0
 
     for (const s of sourceSales) {
       if (s.status === 'crossed_out') continue
+      if (!matchesPeriod(s)) continue
 
       if (
         s.pen_color === 'green' ||
@@ -919,7 +945,24 @@ export function StockManager({
         s.type === 'purchase_credit' ||
         s.type === 'stock_cash'
       ) {
-        totalHistoricalPurchases += Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0)
+        if (!isScopeFiltered) {
+          totalHistoricalPurchases += Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0)
+        } else if (Array.isArray(s.articles) && s.articles.length > 0) {
+          const matchingArts = s.articles.filter((a) => scopedNameSet.has((a.name || '').toLowerCase().trim()))
+          if (matchingArts.length === s.articles.length) {
+            totalHistoricalPurchases += Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0)
+          } else if (matchingArts.length > 0) {
+            for (const a of matchingArts) {
+              totalHistoricalPurchases += Number(a.unit_price || 0) * Number(a.quantity || 1)
+            }
+          }
+        } else if (s.notes) {
+          const lowerNotes = s.notes.toLowerCase()
+          const matched = Array.from(scopedNameSet).some((n) => n && lowerNotes.includes(n))
+          if (matched) {
+            totalHistoricalPurchases += Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0)
+          }
+        }
         continue
       }
 
@@ -938,7 +981,7 @@ export function StockManager({
         for (const art of s.articles) {
           const artName = (art.name || '').toLowerCase().trim()
           if (!artName) continue
-          const prod = products.find((p) => p.name.toLowerCase().trim() === artName)
+          const prod = scopedProducts.find((p) => p.name.toLowerCase().trim() === artName)
           if (!prod || !(prod.unit_cost > 0)) continue
 
           const qty = Number(art.quantity || 1)
@@ -961,7 +1004,7 @@ export function StockManager({
       realizedProfit,
       realizedMarginPercent,
     }
-  }, [sales, shopId, products])
+  }, [sales, shopId, scopedProducts, isScopeFiltered, periodFilter])
 
   const handleMergeProducts = async (sourceId: string, targetId: string) => {
     setMerging(true)
@@ -1013,87 +1056,153 @@ export function StockManager({
 
   return (
     <div className="space-y-4">
-      {!isEmployee && (products.length > 0 || stockHistoryMetrics.totalHistoricalPurchases > 0) && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
-          <div className="rounded-xl border border-[#d6c7a9] bg-[#faf5e8] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-stone-600">
-              <span className="flex items-center gap-1.5 truncate">
-                <History className="w-3.5 h-3.5 text-stone-600 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Achats cumulés</span>
-              </span>
-              <span className="text-[11px] text-stone-500 whitespace-nowrap hidden xl:inline">
-                Depuis création
-              </span>
+      {!isEmployee && (products.length > 0 || stockHistoryMetrics.totalHistoricalPurchases > 0 || periodFilter !== 'all' || isScopeFiltered) && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-[#e2d6be] bg-[#faf5e8] p-0.5">
+              {(
+                [
+                  { id: 'all', label: 'Tout' },
+                  { id: 'month', label: 'Ce mois' },
+                  { id: '7d', label: '7 jours' },
+                  { id: 'today', label: "Aujourd'hui" },
+                ] as const
+              ).map((opt) => {
+                const active = periodFilter === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPeriodFilter(opt.id)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors active:scale-[0.97] cursor-pointer ${
+                      active
+                        ? 'bg-[#064e3b] text-white shadow-2xs'
+                        : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
             </div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-stone-900">
-              {formatPrice(stockHistoryMetrics.totalHistoricalPurchases)}
-            </div>
+
+            {isScopeFiltered && (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-xs text-amber-950">
+                <span className="truncate max-w-[220px]">
+                  Filtre :{' '}
+                  <strong className="font-semibold">
+                    {[
+                      categoryFilter !== 'TOUT' ? categoryFilter : null,
+                      searchQuery.trim() ? `« ${searchQuery.trim()} »` : null,
+                      isLowStockOnly ? 'Stock faible' : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryFilter('TOUT')
+                    setSearchQuery('')
+                    setIsLowStockOnly(false)
+                  }}
+                  className="p-0.5 rounded hover:bg-amber-200/70 text-amber-800 cursor-pointer"
+                  title="Réinitialiser les filtres"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={2} />
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-amber-900/80">
-              <span className="flex items-center gap-1.5 truncate">
-                <Package className="w-3.5 h-3.5 text-amber-700 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Stock en rayon</span>
-              </span>
-              <span className="font-mono tabular-nums text-[11px] text-amber-800/80 whitespace-nowrap">
-                {products.length} réf. · {stockValuation.totalUnits.toLocaleString('fr-FR')} u
-              </span>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <div className="rounded-xl border border-[#d6c7a9] bg-[#faf5e8] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+              <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-stone-600">
+                <span className="flex items-center gap-1.5 truncate">
+                  <History className="w-3.5 h-3.5 text-stone-600 flex-shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">Achats cumulés</span>
+                </span>
+                <span className="text-[11px] text-stone-500 whitespace-nowrap hidden xl:inline">
+                  {periodFilter === 'all'
+                    ? 'Depuis création'
+                    : periodFilter === 'month'
+                    ? 'Ce mois'
+                    : periodFilter === '7d'
+                    ? '7 jours'
+                    : "Aujourd'hui"}
+                </span>
+              </div>
+              <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-stone-900">
+                {formatPrice(stockHistoryMetrics.totalHistoricalPurchases)}
+              </div>
             </div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-amber-950">
-              {formatPrice(stockValuation.purchaseValue)}
-            </div>
-          </div>
 
-          <div className="rounded-xl border border-blue-300/80 bg-blue-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-blue-900/80">
-              <span className="flex items-center gap-1.5 truncate">
-                <Tag className="w-3.5 h-3.5 text-blue-700 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Valeur revente</span>
-              </span>
-              <span className="text-[11px] text-blue-800/75 whitespace-nowrap hidden xl:inline">
-                Restant
-              </span>
+            <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+              <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-amber-900/80">
+                <span className="flex items-center gap-1.5 truncate">
+                  <Package className="w-3.5 h-3.5 text-amber-700 flex-shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">Stock en rayon</span>
+                </span>
+                <span className="font-mono tabular-nums text-[11px] text-amber-800/80 whitespace-nowrap">
+                  {scopedProducts.length} réf. · {stockValuation.totalUnits.toLocaleString('fr-FR')} u
+                </span>
+              </div>
+              <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-amber-950">
+                {formatPrice(stockValuation.purchaseValue)}
+              </div>
             </div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-blue-950">
-              {formatPrice(stockValuation.salesValue)}
-            </div>
-          </div>
 
-          <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-900/85">
-              <span className="flex items-center gap-1.5 truncate">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Bénéf. potentiel</span>
-              </span>
-              <span className="rounded-full bg-emerald-200/70 px-1.5 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-900 whitespace-nowrap">
-                {stockValuation.marginPercent} %
-              </span>
+            <div className="rounded-xl border border-blue-300/80 bg-blue-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+              <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-blue-900/80">
+                <span className="flex items-center gap-1.5 truncate">
+                  <Tag className="w-3.5 h-3.5 text-blue-700 flex-shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">Valeur revente</span>
+                </span>
+                <span className="text-[11px] text-blue-800/75 whitespace-nowrap hidden xl:inline">
+                  Restant
+                </span>
+              </div>
+              <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-blue-950">
+                {formatPrice(stockValuation.salesValue)}
+              </div>
             </div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-emerald-950">
-              +{formatPrice(stockValuation.potentialProfit)}
-            </div>
-          </div>
 
-          <div
-            className={`col-span-2 md:col-span-1 rounded-xl border px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)] ${
-              stockHistoryMetrics.realizedProfit < 0
-                ? 'border-rose-700 bg-rose-700 text-white'
-                : 'border-[#064e3b] bg-[#064e3b] text-white'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-100/90">
-              <span className="flex items-center gap-1.5 truncate">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" strokeWidth={1.75} />
-                <span className="truncate">Bénéf. réalisé</span>
-              </span>
-              <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100 whitespace-nowrap">
-                {stockHistoryMetrics.realizedMarginPercent} %
-              </span>
+            <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+              <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-900/85">
+                <span className="flex items-center gap-1.5 truncate">
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">Bénéf. potentiel</span>
+                </span>
+                <span className="rounded-full bg-emerald-200/70 px-1.5 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-900 whitespace-nowrap">
+                  {stockValuation.marginPercent} %
+                </span>
+              </div>
+              <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-emerald-950">
+                +{formatPrice(stockValuation.potentialProfit)}
+              </div>
             </div>
-            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-white">
-              {stockHistoryMetrics.realizedProfit >= 0 ? '+' : ''}
-              {formatPrice(stockHistoryMetrics.realizedProfit)}
+
+            <div
+              className={`col-span-2 md:col-span-1 rounded-xl border px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)] ${
+                stockHistoryMetrics.realizedProfit < 0
+                  ? 'border-rose-700 bg-rose-700 text-white'
+                  : 'border-[#064e3b] bg-[#064e3b] text-white'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-100/90">
+                <span className="flex items-center gap-1.5 truncate">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">Bénéf. réalisé</span>
+                </span>
+                <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100 whitespace-nowrap">
+                  {stockHistoryMetrics.realizedMarginPercent} %
+                </span>
+              </div>
+              <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-white">
+                {stockHistoryMetrics.realizedProfit >= 0 ? '+' : ''}
+                {formatPrice(stockHistoryMetrics.realizedProfit)}
+              </div>
             </div>
           </div>
         </div>
