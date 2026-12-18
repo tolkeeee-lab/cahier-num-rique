@@ -101,8 +101,17 @@ export function CashClosingModal({
       if (existingToday.opening_cash > 0) setOpeningCashInput(String(existingToday.opening_cash))
       if (existingToday.actual_cash > 0) setActualCashInput(String(existingToday.actual_cash))
       if (existingToday.notes) setNotesInput(existingToday.notes)
+    } else {
+      // Pré-remplir automatiquement le fond de caisse du matin avec le solde réel laissé la veille
+      const priorSales = sales.filter(s => s.status !== 'crossed_out' && s.date < todayIso)
+      const priorBalance = Math.max(0, Math.round(calculateCash(priorSales)))
+      const lastPrevClosing = closings.find(c => c.date < todayIso && c.actual_cash > 0)
+      const autoOpening = priorBalance > 0 ? priorBalance : (lastPrevClosing?.actual_cash || 0)
+      setOpeningCashInput(autoOpening > 0 ? String(autoOpening) : '0')
+      setActualCashInput('')
+      setNotesInput('')
     }
-  }, [isOpen, shopId])
+  }, [isOpen, shopId, sales])
 
   useEffect(() => {
     if (!isOpen) return
