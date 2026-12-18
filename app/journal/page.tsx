@@ -984,7 +984,8 @@ export default function JournalPage() {
               <div className="flex-1 min-h-0 overflow-y-auto">
                 <StockManager 
                   shopId={shopManager.shopId} 
-                  isEmployee={isEmployeeRole(effectiveRole)} 
+                  isEmployee={isEmployeeRole(effectiveRole)}
+                  sales={journalData.allSales}
                 />
               </div>
             )}

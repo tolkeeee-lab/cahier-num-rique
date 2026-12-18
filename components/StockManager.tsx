@@ -13,7 +13,7 @@ import { ExpressAdjustmentModal } from '@/components/stock/ExpressAdjustmentModa
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
 import { StockFormState } from '@/components/stock/types'
 import { getItemPurchaseValue, formatPrice } from '@/components/stock/stockUtils'
-import { Package, Tag, TrendingUp } from 'lucide-react'
+import { History, Package, Tag, TrendingUp } from 'lucide-react'
 import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
@@ -62,6 +62,15 @@ interface Product {
 interface StockManagerProps {
   shopId?: string
   isEmployee?: boolean
+  sales?: Array<{
+    type?: string
+    status?: string
+    pen_color?: string
+    total?: number
+    total_amount?: number
+    paid?: number
+    debt?: number
+  }>
   onError?: (err: string) => void
 }
 
@@ -84,6 +93,7 @@ const defaultFormData: StockFormState = {
 export function StockManager({
   shopId = '',
   isEmployee = false,
+  sales,
   onError,
 }: StockManagerProps) {
   const [products, setProducts] = useState<Product[]>([])
@@ -886,6 +896,22 @@ export function StockManager({
     return { totalUnits, purchaseValue, salesValue, potentialProfit, marginPercent }
   }, [products])
 
+  // Cumul historique de tous les achats de stock depuis la création de la boutique (non dégressif)
+  const totalHistoricalPurchases = useMemo(() => {
+    const sourceSales = sales && sales.length > 0 ? sales : getOfflineSales(shopId)
+    return sourceSales
+      .filter(
+        (s) =>
+          s.status !== 'crossed_out' &&
+          (s.pen_color === 'green' ||
+            s.pen_color === 'purple' ||
+            s.type === 'purchase_cash' ||
+            s.type === 'purchase_credit' ||
+            s.type === 'stock_cash')
+      )
+      .reduce((sum, s) => sum + Number(s.total ?? (s as any).total_amount ?? s.paid ?? s.debt ?? 0), 0)
+  }, [sales, shopId, products])
+
   const handleMergeProducts = async (sourceId: string, targetId: string) => {
     setMerging(true)
     try {
@@ -936,15 +962,30 @@ export function StockManager({
 
   return (
     <div className="space-y-4">
-      {!isEmployee && products.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <div className="flex items-center justify-between gap-2 text-xs font-medium text-amber-900/80">
-              <span className="flex items-center gap-1.5">
-                <Package className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.75} />
-                Valeur d&apos;achat
+      {!isEmployee && (products.length > 0 || totalHistoricalPurchases > 0) && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="rounded-xl border border-[#d6c7a9] bg-[#faf5e8] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-stone-600">
+              <span className="flex items-center gap-1.5 truncate">
+                <History className="w-3.5 h-3.5 text-stone-600 flex-shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Achats cumulés</span>
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-amber-800/80">
+              <span className="text-[11px] text-stone-500 whitespace-nowrap hidden sm:inline">
+                Depuis création
+              </span>
+            </div>
+            <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-stone-900">
+              {formatPrice(totalHistoricalPurchases)}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-amber-900/80">
+              <span className="flex items-center gap-1.5 truncate">
+                <Package className="w-3.5 h-3.5 text-amber-700 flex-shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Stock en rayon</span>
+              </span>
+              <span className="font-mono tabular-nums text-[11px] text-amber-800/80 whitespace-nowrap">
                 {products.length} réf. · {stockValuation.totalUnits.toLocaleString('fr-FR')} u
               </span>
             </div>
@@ -954,12 +995,14 @@ export function StockManager({
           </div>
 
           <div className="rounded-xl border border-blue-300/80 bg-blue-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <div className="flex items-center justify-between gap-2 text-xs font-medium text-blue-900/80">
-              <span className="flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-blue-700" strokeWidth={1.75} />
-                Valeur de revente
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-blue-900/80">
+              <span className="flex items-center gap-1.5 truncate">
+                <Tag className="w-3.5 h-3.5 text-blue-700 flex-shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Valeur de revente</span>
               </span>
-              <span className="text-[11px] text-blue-800/75">Au détail</span>
+              <span className="text-[11px] text-blue-800/75 whitespace-nowrap hidden sm:inline">
+                Stock restant
+              </span>
             </div>
             <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-blue-950">
               {formatPrice(stockValuation.salesValue)}
@@ -967,12 +1010,12 @@ export function StockManager({
           </div>
 
           <div className="rounded-xl border border-[#064e3b] bg-[#064e3b] px-3.5 py-2.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)]">
-            <div className="flex items-center justify-between gap-2 text-xs font-medium text-emerald-100/90">
-              <span className="flex items-center gap-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-300" strokeWidth={1.75} />
-                Bénéfice potentiel
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-emerald-100/90">
+              <span className="flex items-center gap-1.5 truncate">
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Bénéfice potentiel</span>
               </span>
-              <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100">
+              <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-100 whitespace-nowrap">
                 {stockValuation.marginPercent} %
               </span>
             </div>
