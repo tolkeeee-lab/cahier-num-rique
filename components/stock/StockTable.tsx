@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { formatPrice } from '@/lib/penUtils'
+import { getItemPurchaseValue } from '@/components/stock/stockUtils'
 import { Plus, Minus, Edit3, Trash2, Calculator, PackagePlus, PackageMinus, Package } from 'lucide-react'
 
 interface Product {
@@ -16,6 +17,7 @@ interface Product {
   unit?: string
   multiplier?: number
   packaging_name?: string
+  package_cost?: number
   lot_quantity?: number
   lot_price?: number
   trade_type?: 'retail' | 'semi_wholesale' | 'wholesale'
@@ -58,6 +60,13 @@ export const StockTable: React.FC<StockTableProps> = ({
         const isOutOfStock = currentStock <= 0
         const margin = prod.unit_cost > 0 && prod.unit_price > 0 ? prod.unit_price - prod.unit_cost : null
         const marginPct = margin !== null && prod.unit_cost > 0 ? Math.round((margin / prod.unit_cost) * 100) : null
+        const hasWholesalePack = Boolean(prod.multiplier && prod.multiplier > 1)
+        const wholesaleBuyPrice = hasWholesalePack
+          ? (prod.package_cost && prod.package_cost > 0
+              ? prod.package_cost
+              : getItemPurchaseValue({ ...prod, current_stock: prod.multiplier } as any))
+          : (prod.unit_cost || 0)
+        const packLabel = (prod.packaging_name || 'carton').trim()
 
         return (
           <div
@@ -127,11 +136,16 @@ export const StockTable: React.FC<StockTableProps> = ({
             {/* Ligne 2 : Prix d'achat & Prix de vente sur une ligne propre */}
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-stone-200/80 text-xs">
               {!isEmployee && (
-                <div className="flex items-center gap-1.5 text-stone-500">
+                <div className="flex items-center gap-1.5 text-stone-500 min-w-0 flex-wrap">
                   <span>Achat</span>
                   <span className="font-mono font-semibold text-stone-800 tabular-nums whitespace-nowrap">
-                    {formatPrice(prod.unit_cost || 0)}
+                    {formatPrice(wholesaleBuyPrice)}
                   </span>
+                  {hasWholesalePack && (
+                    <span className="text-[11px] text-stone-500 whitespace-nowrap">
+                      / {packLabel} ({prod.multiplier})
+                    </span>
+                  )}
                 </div>
               )}
 
