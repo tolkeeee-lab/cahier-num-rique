@@ -602,11 +602,8 @@ export function StockManager({
       const nextStock = Math.max(0, currentStock + delta)
       const costNum = parseFloat(expressUnitCost) || expressItem.unit_cost || 0
 
-      // 1. Mise à jour immédiate du produit en local
+      // 1. Calcul du stock exact après ajustement
       const updatedProduct = { ...expressItem, current_stock: nextStock }
-      saveOfflineProduct(shopId, updatedProduct as any)
-      setProducts(prev => prev.map(p => p.id === expressItem.id ? updatedProduct : p))
-      productsRef.current = productsRef.current.map(p => p.id === expressItem.id ? updatedProduct : p)
 
       // 2. Création de l'écriture comptable correspondante
       let saleType = 'stock_in'
@@ -673,6 +670,11 @@ export function StockManager({
 
       saveOfflineSale(shopId, offlineSaleRecord)
 
+      // Appliquer le stock exact APRÈS saveOfflineSale pour éviter toute double déduction locale
+      saveOfflineProduct(shopId, updatedProduct as any)
+      setProducts(prev => prev.map(p => p.id === expressItem.id ? updatedProduct : p))
+      productsRef.current = productsRef.current.map(p => p.id === expressItem.id ? updatedProduct : p)
+
       // Déclenchement des événements réactifs
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('cahier_stock_updated'))
@@ -695,21 +697,40 @@ export function StockManager({
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-shop-id': shopId },
           body: JSON.stringify({
+            id: offlineSaleRecord.id,
+            created_at: offlineSaleRecord.created_at,
+            date: offlineSaleRecord.date,
+            time: offlineSaleRecord.time,
+            text: noteFull,
             shop_id: shopId,
             type: saleType,
+            penColor: penColor,
             pen_color: penColor,
             overrideData: {
+              id: offlineSaleRecord.id,
+              date: offlineSaleRecord.date,
+              time: offlineSaleRecord.time,
               articles: [{ name: expressItem.name, quantity: expressQty, unit_price: costNum }],
+              total: totalAmount,
               total_amount: totalAmount,
+              paid: paidAmount,
               paid_amount: paidAmount,
+              debt: 0,
               debt_amount: 0,
+              client: offlineSaleRecord.client,
               client_name: offlineSaleRecord.client,
               category: expressItem.category || 'Stock',
-              type: saleType
+              type: saleType,
+              notes: noteFull,
+              created_at: offlineSaleRecord.created_at,
             },
             notes: noteFull
           })
-        }).catch(err => console.warn('Sync vente ajustement hors ligne:', err))
+        })
+          .then((res) => {
+            if (res.ok) markAsSynced(shopId, offlineSaleRecord.id)
+          })
+          .catch(err => console.warn('Sync vente ajustement hors ligne:', err))
       }
 
       setExpressItem(null)

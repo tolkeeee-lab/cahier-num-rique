@@ -470,8 +470,16 @@ let updates: Record<string, any> = {}
     if (trade_type !== undefined) updates.trade_type = trade_type
     if (barcode !== undefined) updates.barcode = barcode?.trim() || null
 
-    updates = sanitizeProductData(updates as CleanableProduct)
-    const dbUpdates = filterProductDbColumns(updates)
+    const providedKeys = new Set(Object.keys(updates))
+    const sanitizedUpdates = sanitizeProductData(updates as CleanableProduct)
+    // PATCH partiel strict : ne jamais écraser par 0/1 une colonne non fournie (ex: unit_cost, unit_price, multiplier)
+    const partialUpdates: Record<string, any> = {}
+    for (const key of Object.keys(sanitizedUpdates)) {
+      if (providedKeys.has(key)) {
+        partialUpdates[key] = (sanitizedUpdates as Record<string, any>)[key]
+      }
+    }
+    const dbUpdates = filterProductDbColumns(partialUpdates)
 
     // 1. Tenter une mise à jour directe par ID
     let updatedProduct: ProductRow | null = null
