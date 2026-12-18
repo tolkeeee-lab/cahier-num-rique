@@ -50,7 +50,8 @@ import { useSaleCreation } from '@/hooks/useSaleCreation'
 import { useTactileMenu } from '@/hooks/useTactileMenu'
 import { useOfflineSync } from '@/hooks/useOfflineSync'
 import { useInputPipeline, StockConfirmationData, PriceChangeData, WizardPrefill } from '@/hooks/useInputPipeline'
-import { saveOfflineProduct, getOfflineProducts, OfflineSale } from '@/lib/offlineDb'
+import { saveOfflineProduct, getOfflineProducts, saveOfflineSale, markAsSynced, generateOfflineId, OfflineSale } from '@/lib/offlineDb'
+import { broadcastInstantSync } from '@/lib/realtimeSync'
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 import { exportFullBackupJSON } from '@/lib/exportUtils'
@@ -1129,7 +1130,96 @@ export default function JournalPage() {
         isOpen={showCashAdjustment}
         onClose={() => setShowCashAdjustment(false)}
         currentCash={journalData.tiroirCaisse}
-        onSaveAdjustment={journalData.reloadData}
+        onSaveAdjustment={(data) => {
+          const shopId = shopManager.shopId
+          if (!shopId) return
+
+          let isOut = false
+          let amount = 0
+          let notes = ''
+
+          if (data.type === 'flow') {
+            isOut = data.direction === 'out'
+            amount = Math.round(data.amount || 0)
+            notes = data.notes?.trim() || (isOut ? 'Retrait de caisse' : 'Apport fond de caisse')
+          } else {
+            const diff = Math.round((data.physicalAmount || 0) - journalData.tiroirCaisse)
+            if (diff === 0) return
+            isOut = diff < 0
+            amount = Math.abs(diff)
+            notes = `${data.notes?.trim() || 'Comptage physique'} (Écart: ${diff > 0 ? '+' : ''}${diff} F)`
+          }
+
+          if (amount <= 0) return
+
+          const now = new Date()
+          const penColor = isOut ? 'red' : 'blue'
+          const clientLabel = isOut ? 'Retrait de caisse' : 'Apport fond de caisse'
+          const adjSale: OfflineSale = {
+            id: generateOfflineId(),
+            shop_id: shopId,
+            date: getTodayDateString(),
+            time: now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            client: clientLabel,
+            articles: [{ name: notes, quantity: 1, unit_price: amount, category: 'Ajustement Caisse' }],
+            total: amount,
+            paid: amount,
+            debt: 0,
+            status: 'paid',
+            type: 'cash_adjustment',
+            pen_color: penColor,
+            notes,
+            category: 'Ajustement Caisse',
+            created_at: now.toISOString(),
+            is_synced: false,
+          }
+
+          saveOfflineSale(shopId, adjSale)
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cahier_sales_updated'))
+            broadcastInstantSync(shopId, 'sales', adjSale)
+          }
+          journalData.reloadData()
+
+          fetch('/api/sales', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-shop-id': shopId },
+            body: JSON.stringify({
+              id: adjSale.id,
+              created_at: adjSale.created_at,
+              date: adjSale.date,
+              time: adjSale.time,
+              text: notes,
+              type: 'cash_adjustment',
+              penColor,
+              pen_color: penColor,
+              shop_id: shopId,
+              overrideData: {
+                id: adjSale.id,
+                date: adjSale.date,
+                time: adjSale.time,
+                client: clientLabel,
+                client_name: clientLabel,
+                articles: adjSale.articles,
+                total: amount,
+                total_amount: amount,
+                paid: amount,
+                paid_amount: amount,
+                debt: 0,
+                debt_amount: 0,
+                status: 'paid',
+                type: 'cash_adjustment',
+                notes,
+                category: 'Ajustement Caisse',
+                created_at: adjSale.created_at,
+              },
+            }),
+          })
+            .then((res) => {
+              if (res.ok) markAsSynced(shopId, adjSale.id)
+            })
+            .catch(() => {})
+        }}
       />
 
       {/* ── Pipeline Interception Modals ── */}

@@ -33,7 +33,9 @@ export const CashAdjustmentModal: React.FC<CashAdjustmentModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        onClose()
+        setAmountInput('')
+    setNotesInput('')
+    onClose()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -60,6 +62,8 @@ export const CashAdjustmentModal: React.FC<CashAdjustmentModalProps> = ({
         notes: notesInput || `Comptage physique: ${formatPrice(val)}`
       })
     }
+    setAmountInput('')
+    setNotesInput('')
     onClose()
   }
 
