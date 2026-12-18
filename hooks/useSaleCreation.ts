@@ -85,6 +85,7 @@ export function useSaleCreation({
     const parsed = parseTextLocally(text, activePen, offlineCatalog)
 
     let type: OfflineSale['type'] = 'cash_in'
+    let effectivePen = activePen
     if (isClientRequest) {
       type = 'client_request'
     } else if (activePen === 'red') {
@@ -95,6 +96,10 @@ export function useSaleCreation({
       type = 'purchase_credit'
     } else if (activePen === 'yellow') {
       type = 'sale_credit'
+    } else if (activePen === 'blue' && (parsed.montant_dette || 0) > 0) {
+      // Paiement partiel ou reste explicite sur stylo bleu -> promouvoir en vente à crédit client
+      type = 'sale_credit'
+      effectivePen = 'yellow'
     }
 
     const sale: OfflineSale = {
@@ -120,7 +125,7 @@ export function useSaleCreation({
       debt: isClientRequest ? 0 : (parsed.montant_dette || 0),
       status: (!isClientRequest && (parsed.montant_dette || 0) > 0 && (type === 'sale_credit' || type === 'purchase_credit')) ? 'debt' : 'paid',
       type,
-      pen_color: activePen,
+      pen_color: effectivePen,
       notes: text,
       category: isClientRequest ? 'Demande Client' : (parsed.categorie || 'Général'),
       created_at: now.toISOString(),

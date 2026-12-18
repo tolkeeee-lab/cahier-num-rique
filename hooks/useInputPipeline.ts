@@ -262,7 +262,26 @@ export function resolveTransactionPricesFromCatalog(
   if (!text.trim()) return null
   if (text.match(/^(?:apport|monnaie|retrait|caisse|ajustement|remboursement|dette)/i)) return null
 
-  const cleanedText = text
+  // Préserver les clauses de paiement partiel / crédit / client en fin de phrase
+  // ex: "2 Huile Dinor Koffi payé 1000" -> article="2 Huile Dinor", client="Koffi", paiement="payé 1000"
+  const paymentClauseRegex = /\s+((?:(?:payé|paye|recu|reçu|donne|donné|avance|reste|dette|credit|crédit|dû|du)\s+\d+(?:\s*(?:f|fcfa|cfa))?)(?:\s+(?:payé|paye|recu|reçu|donne|donné|avance|reste|dette|credit|crédit|dû|du)\s+\d+(?:\s*(?:f|fcfa|cfa))?)*)$/i
+  let workingText = text.trim()
+  let paymentSuffix = ''
+  const payClauseMatch = workingText.match(paymentClauseRegex)
+  if (payClauseMatch) {
+    paymentSuffix = payClauseMatch[1].trim()
+    workingText = workingText.slice(0, payClauseMatch.index).trim()
+  }
+
+  let explicitClientName = ''
+  const explicitClientRegex = /\s+(?:client|pour)\s+([A-Za-zÀ-ÿ0-9]+(?:[-'\s][A-Za-zÀ-ÿ0-9]+)*)$/i
+  const explicitClientMatch = workingText.match(explicitClientRegex)
+  if (explicitClientMatch) {
+    explicitClientName = explicitClientMatch[1].trim()
+    workingText = workingText.slice(0, explicitClientMatch.index).trim()
+  }
+
+  const cleanedText = workingText
     .replace(/^(?:stock|achat)\s+de\s+/i, '')
     .replace(/^(?:stock|achat)\s+/i, '')
     .trim()
@@ -312,7 +331,28 @@ export function resolveTransactionPricesFromCatalog(
       }
     }
 
-    const product = findInCatalog(searchName, offlineProducts, menuItems)
+    let product = findInCatalog(searchName, offlineProducts, menuItems)
+    let trailingClient = explicitClientName
+
+    // Si "Huile Dinor Koffi" ne correspond pas en bloc, chercher un produit catalogue en préfixe et extraire le nom du client
+    if (!product && searchName.includes(' ')) {
+      const lowerSearch = searchName.toLowerCase()
+      const sortedByLen = [...offlineProducts]
+        .filter((p) => p?.name && p.name.trim().length >= 2)
+        .sort((a, b) => b.name.length - a.name.length)
+      for (const candidate of sortedByLen) {
+        const lowerCand = candidate.name.toLowerCase().trim()
+        if (lowerSearch.startsWith(`${lowerCand} `)) {
+          const remainder = searchName.slice(candidate.name.trim().length).trim()
+          if (remainder && !/^\d+$/.test(remainder)) {
+            product = candidate
+            if (!trailingClient) trailingClient = remainder
+            break
+          }
+        }
+      }
+    }
+
     if (!product) return null
 
     const unitPrice = resolveProductPricing(product, packagingType, isPurchase)
@@ -324,11 +364,16 @@ export function resolveTransactionPricesFromCatalog(
       : qty * unitPrice
     const usedLotBundle = !packagingLabel && !isPurchase && exactBundleTotal > 0 && exactBundleTotal < qty * unitPrice
 
-    const textOut = packagingLabel
+    const baseTextOut = packagingLabel
       ? `${qty} ${packagingLabel} de ${product.name} à ${unitPrice}`
       : usedLotBundle
       ? `${qty} ${product.name} pour ${exactBundleTotal}`
       : `${qty} ${product.name} à ${unitPrice}`
+
+    const suffixParts: string[] = []
+    if (trailingClient) suffixParts.push(`client ${trailingClient}`)
+    if (paymentSuffix) suffixParts.push(paymentSuffix)
+    const textOut = suffixParts.length > 0 ? `${baseTextOut} ${suffixParts.join(' ')}` : baseTextOut
 
     return {
       resolvedText: textOut,

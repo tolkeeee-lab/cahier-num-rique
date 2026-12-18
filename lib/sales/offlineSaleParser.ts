@@ -186,7 +186,12 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
     : (/,/g.test(rawCleaned) && /\d/.test(rawCleaned) ? rawCleaned.split(',') : [rawCleaned])
 
   for (const seg of segments) {
-    const cleanedText = seg.replace(/[,;\.\s]+$/, '').trim()
+    // Retirer les clauses client/paiement en fin de segment pour ne pas confondre "payé 1000" avec un prix unitaire
+    const cleanedText = seg
+      .replace(/\s+(?:(?:payé|paye|recu|reçu|donne|donné|avance|reste|dette|credit|crédit|dû|du)\s+\d+(?:\s*(?:f|fcfa|cfa))?)+$/i, '')
+      .replace(/\s+(?:client|grossiste|fournisseur)\s*[:=]?\s*[^,\n\r;]+$/i, '')
+      .replace(/[,;\.\s]+$/, '')
+      .trim()
     if (!cleanedText) continue
 
     const lotPourRegex = /^(\d+)\s+(?:pour|a|à)?\s*(\d{2,6})\s*(?:f|fcfa|cfa|francs)?\s+(.+)$/i
@@ -419,18 +424,18 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
   let montantPaye = totalFacture
   let montantDette = 0
 
-  const payeRegex = /(?:payé|paye|recu|donne)\s+(\d+)/i
-  const payeMatch = text.match(payeRegex)
+  const payeRegex = /(?:payé|paye|recu|reçu|donne|donné|avance)\s+(\d+)/i
+  const payeMatch = expanded.match(payeRegex)
   if (payeMatch) {
     montantPaye = parseInt(payeMatch[1], 10)
   }
 
-  const resteRegex = /(?:reste|dette|credit|dû|du)\s+(\d+)/i
-  const resteMatch = text.match(resteRegex)
+  const resteRegex = /(?:reste|dette|credit|crédit|dû|du)\s+(\d+)/i
+  const resteMatch = expanded.match(resteRegex)
   if (resteMatch) {
     montantDette = parseInt(resteMatch[1], 10)
-    if (penColor === 'yellow' || penColor === 'purple') {
-      montantPaye = totalFacture - montantDette
+    if (penColor === 'yellow' || penColor === 'purple' || penColor === 'blue') {
+      montantPaye = Math.max(0, totalFacture - montantDette)
     }
   }
 
@@ -441,6 +446,11 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
     } else {
       montantDette = Math.max(0, totalFacture - montantPaye)
     }
+  } else if (penColor === 'blue' && payeMatch && montantPaye < totalFacture) {
+    // Paiement partiel explicite même sur stylo bleu -> crée automatiquement le reste en crédit client
+    montantDette = Math.max(0, totalFacture - montantPaye)
+  } else if (penColor === 'blue' && resteMatch && montantDette > 0) {
+    montantPaye = Math.max(0, totalFacture - montantDette)
   } else {
     montantPaye = totalFacture
     montantDette = 0
