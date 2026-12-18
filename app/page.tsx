@@ -9,10 +9,13 @@ import {
   Calculator,
   CheckCircle2,
   Clock,
+  Landmark,
   MessageCircle,
   Package,
   Play,
   ShieldCheck,
+  Smartphone,
+  Truck,
 } from 'lucide-react'
 
 const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '2290192901817').replace(/[^\d]/g, '')
@@ -352,6 +355,115 @@ export default function LandingPage() {
               </h3>
               <p className="text-stone-600 text-sm leading-relaxed">
                 Règle de caisse stricte : impossible de valider une sortie cash ou d&apos;effacer une vente si cela fait passer votre tiroir sous <span className="font-mono tabular-nums text-stone-900">0 FCFA</span>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section Vision & Écosystème — Ce que nous bâtissons avec nos commerçants */}
+      <section id="vision" className="max-w-6xl mx-auto px-6 py-20 border-b border-[#e2d6be] space-y-10">
+        <div className="max-w-2xl space-y-2.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-emerald-800">
+            Notre vision &amp; feuille de route
+          </span>
+          <h2 className="text-2xl md:text-3xl font-semibold tracking-[-0.025em] text-stone-900">
+            Plus qu&apos;un cahier : tout un écosystème pour faire grandir votre boutique
+          </h2>
+          <p className="text-stone-600 text-sm md:text-base leading-relaxed">
+            Vous savez dès aujourd&apos;hui où nous allons. Chaque étape s&apos;appuie sur vos données de caisse réelles pour débloquer de nouveaux services utiles au quotidien.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {/* Étape 1 : Actif */}
+          <div className="rounded-2xl p-5 bg-[#064e3b] text-white border border-[#064e3b] shadow-[0_14px_28px_-14px_rgba(6,78,59,0.45),inset_0_1px_0_0_rgba(255,255,255,0.14)] flex flex-col justify-between space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
+                  <BookOpen className="w-4 h-4 text-amber-300" strokeWidth={1.75} />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 text-[10px] font-semibold">
+                  Disponible
+                </span>
+              </div>
+              <div>
+                <p className="text-[11px] font-mono text-emerald-200/80">Étape 01</p>
+                <h3 className="text-base font-semibold tracking-[-0.01em] text-white mt-0.5">
+                  Cahier Numérique
+                </h3>
+              </div>
+              <p className="text-xs text-emerald-100/85 leading-relaxed">
+                Caisse en temps réel, stock multi-paliers, dettes clients &amp; grossistes, clôture Z et comptabilité au franc près — même hors-ligne.
+              </p>
+            </div>
+          </div>
+
+          {/* Étape 2 : Cahier Pay */}
+          <div className="rounded-2xl p-5 bg-[#faf5e8] border border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.85)] flex flex-col justify-between space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-9 h-9 rounded-xl bg-amber-100/90 border border-amber-300/70 flex items-center justify-center">
+                  <Smartphone className="w-4 h-4 text-amber-800" strokeWidth={1.75} />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300/80 text-[10px] font-semibold">
+                  Prochainement
+                </span>
+              </div>
+              <div>
+                <p className="text-[11px] font-mono text-stone-500">Étape 02</p>
+                <h3 className="text-base font-semibold tracking-[-0.01em] text-stone-900 mt-0.5">
+                  Cahier Pay
+                </h3>
+              </div>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Encaissement MTN MoMo, Moov Money &amp; Wave intégré, et liens de règlement direct dans vos relances de dettes WhatsApp.
+              </p>
+            </div>
+          </div>
+
+          {/* Étape 3 : Cahier Appro */}
+          <div className="rounded-2xl p-5 bg-[#faf5e8] border border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.85)] flex flex-col justify-between space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center">
+                  <Truck className="w-4 h-4 text-blue-700" strokeWidth={1.75} />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-stone-200/70 text-stone-700 border border-stone-300/80 text-[10px] font-semibold">
+                  Feuille de route
+                </span>
+              </div>
+              <div>
+                <p className="text-[11px] font-mono text-stone-500">Étape 03</p>
+                <h3 className="text-base font-semibold tracking-[-0.01em] text-stone-900 mt-0.5">
+                  Cahier Appro
+                </h3>
+              </div>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Commandes groupées directement auprès des grossistes et livraison rapide à partir de vos alertes de rupture de stock.
+              </p>
+            </div>
+          </div>
+
+          {/* Étape 4 : Cahier Crédit */}
+          <div className="rounded-2xl p-5 bg-[#faf5e8] border border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.85)] flex flex-col justify-between space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                  <Landmark className="w-4 h-4 text-emerald-800" strokeWidth={1.75} />
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-stone-200/70 text-stone-700 border border-stone-300/80 text-[10px] font-semibold">
+                  Feuille de route
+                </span>
+              </div>
+              <div>
+                <p className="text-[11px] font-mono text-stone-500">Étape 04</p>
+                <h3 className="text-base font-semibold tracking-[-0.01em] text-stone-900 mt-0.5">
+                  Cahier Crédit
+                </h3>
+              </div>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Avances de stock court terme (7–14 jours) basées sur votre vrai historique de caisse, avec nos partenaires financiers locaux.
               </p>
             </div>
           </div>
