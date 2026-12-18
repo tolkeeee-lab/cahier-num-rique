@@ -144,12 +144,12 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
         totalPieces = pkgCount * numMult
       } else if (pkgCount === 0 && totalPieces > 0) {
         pkgCount = Math.floor(totalPieces / numMult)
-      } else if (pkgCount === 0 && totalPieces === 0) {
+      } else if (pkgCount === 0 && totalPieces === 0 && overrides.initial_stock === undefined) {
         pkgCount = 1
         totalPieces = typeof mult === 'number' ? mult : 1
       }
     } else {
-      if (totalPieces === 0) {
+      if (totalPieces === 0 && overrides.initial_stock === undefined) {
         totalPieces = 1
       }
     }
