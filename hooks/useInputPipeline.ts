@@ -14,7 +14,7 @@
 
 import { useCallback } from 'react'
 import { getOfflineProducts } from '@/lib/offlineDb'
-import { computeExactBundleTotal } from '@/lib/sales/offlineSaleParser'
+import { computeExactBundleTotal, detectExpenseIntent } from '@/lib/sales/offlineSaleParser'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -483,6 +483,16 @@ export function useInputPipeline(callbacks: PipelineCallbacks) {
 
     // ── Étape 1 : Nettoyage séparateurs milliers ──────────────────────────
     let sanitized = cleanThousandSeparators(rawInput)
+
+    // ── Étape 1b : Détection universelle de dépense ("-500 Zémidjan", "dépense ...", "Transport 500") ──
+    if (selectedPen === 'red' || selectedPen === 'blue' || selectedPen === 'all') {
+      const offlineProducts = getOfflineProducts(shopId) || []
+      const expenseIntent = detectExpenseIntent(sanitized, offlineProducts)
+      if (selectedPen === 'red' || expenseIntent.isExpense) {
+        await onSubmit(expenseIntent.cleanedText || sanitized, 'red')
+        return true
+      }
+    }
 
     // ── Étape 2 : Résolution automatique des prix depuis catalogue ─────────
     const resolvedResult = resolveTransactionPricesFromCatalog(

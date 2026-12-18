@@ -21,7 +21,7 @@ import {
   OfflineSale,
 } from '@/lib/offlineDb'
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
-import { parseTextLocally } from '@/lib/sales/offlineSaleParser'
+import { parseTextLocally, detectExpenseIntent } from '@/lib/sales/offlineSaleParser'
 
 import {
   parseRequestedProductFromNotebookText,
@@ -82,21 +82,31 @@ export function useSaleCreation({
     }
 
     const offlineCatalog = getOfflineProducts(shopId) || []
-    const parsed = parseTextLocally(text, activePen, offlineCatalog)
+    let effectivePen = activePen
+    let effectiveText = text
+
+    if (!isClientRequest && (activePen === 'blue' || activePen === 'all' || activePen === 'red')) {
+      const expenseCheck = detectExpenseIntent(text, offlineCatalog)
+      if (expenseCheck.isExpense) {
+        effectivePen = 'red'
+        effectiveText = expenseCheck.cleanedText || text
+      }
+    }
+
+    const parsed = parseTextLocally(effectiveText, effectivePen, offlineCatalog)
 
     let type: OfflineSale['type'] = 'cash_in'
-    let effectivePen = activePen
     if (isClientRequest) {
       type = 'client_request'
-    } else if (activePen === 'red') {
+    } else if (effectivePen === 'red') {
       type = 'cash_out'
-    } else if (activePen === 'green') {
+    } else if (effectivePen === 'green') {
       type = 'purchase_cash'
-    } else if (activePen === 'purple') {
+    } else if (effectivePen === 'purple') {
       type = 'purchase_credit'
-    } else if (activePen === 'yellow') {
+    } else if (effectivePen === 'yellow') {
       type = 'sale_credit'
-    } else if (activePen === 'blue' && (parsed.montant_dette || 0) > 0) {
+    } else if (effectivePen === 'blue' && (parsed.montant_dette || 0) > 0) {
       // Paiement partiel ou reste explicite sur stylo bleu -> promouvoir en vente à crédit client
       type = 'sale_credit'
       effectivePen = 'yellow'
@@ -126,7 +136,7 @@ export function useSaleCreation({
       status: (!isClientRequest && (parsed.montant_dette || 0) > 0 && (type === 'sale_credit' || type === 'purchase_credit')) ? 'debt' : 'paid',
       type,
       pen_color: effectivePen,
-      notes: text,
+      notes: effectiveText,
       category: isClientRequest ? 'Demande Client' : (parsed.categorie || 'Général'),
       created_at: now.toISOString(),
       is_synced: false,

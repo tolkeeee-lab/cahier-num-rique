@@ -174,6 +174,61 @@ export function expandShorthandThousands(input: string): string {
   return text
 }
 
+/**
+ * Détecte si une saisie libre correspond à une DÉPENSE (sortie de caisse),
+ * même lorsque le commerçant est resté sur le stylo bleu :
+ * 1. Préfixe universel : "-", "dépense", "depense", "sortie", "frais", "charge(s)" (fonctionne pour TOUTE dépense).
+ * 2. Mots-clés de charges courantes (transport, zémidjan, loyer, SBEE, SONEB, salaire, etc.)
+ *    UNIQUEMENT si le libellé ne correspond pas à un produit du stock.
+ */
+const COMMON_EXPENSE_KEYWORDS_REGEX =
+  /\b(transport|z[eé]midjan|zem|taxi|moto|carburant|essence|gasoil|loyer|sbee|soneb|[eé]lectricit[eé]|courant|facture|salaire|paie|gardien|m[eé]nage|nettoyage|imp[oô]t|taxe|patente|mairie|r[eé]paration|maintenance|forfait|cr[eé]dit\s+appel|internet|wifi|d[eé]jeuner|repas|nourriture|monnaie\s+perdue|tontine)\b/i
+
+export function detectExpenseIntent(
+  text: string,
+  catalog?: Array<{ name?: string }>
+): { isExpense: boolean; cleanedText: string; reason?: 'prefix' | 'keyword' } {
+  const trimmed = (text || '').trim()
+  if (!trimmed) return { isExpense: false, cleanedText: trimmed }
+
+  // 1. Préfixe universel "-" (ex: "-500 Zémidjan", "- Tontine 5000")
+  if (/^-\s*\S/.test(trimmed)) {
+    return {
+      isExpense: true,
+      cleanedText: trimmed.replace(/^-\s*/, '').trim(),
+      reason: 'prefix',
+    }
+  }
+
+  // 2. Préfixe mot-clé explicite ("dépense ...", "sortie ...", "frais ...", "charge ...")
+  const explicitPrefix = trimmed.match(/^(?:d[eé]penses?|sorties?|frais|charges?)\s*[:\-]?\s+(.+)$/i)
+  if (explicitPrefix && explicitPrefix[1].trim()) {
+    return {
+      isExpense: true,
+      cleanedText: explicitPrefix[1].trim(),
+      reason: 'prefix',
+    }
+  }
+
+  // 3. Charges courantes évidentes — jamais si le libellé correspond à un produit en stock
+  if (COMMON_EXPENSE_KEYWORDS_REGEX.test(trimmed)) {
+    const lower = trimmed.toLowerCase()
+    const matchesStockProduct = (catalog || []).some((p) => {
+      const pName = (p.name || '').toLowerCase().trim()
+      return pName.length >= 2 && lower.includes(pName)
+    })
+    if (!matchesStockProduct) {
+      return {
+        isExpense: true,
+        cleanedText: trimmed,
+        reason: 'keyword',
+      }
+    }
+  }
+
+  return { isExpense: false, cleanedText: trimmed }
+}
+
 export function parseTextLocally(text: string, penColor: string, catalog?: any[]): ParsedSale {
   const articles: any[] = []
   let totalFacture = 0
@@ -298,6 +353,21 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
 
         if (prodName && isNaN(Number(prodName)) && !['demande', 'stock', 'achat', 'recette'].includes(prodName.toLowerCase())) {
           const art = resolveArticleWithPackaging(prodName, 1, price, catalog)
+          articles.push(art)
+          totalFacture += price
+          segmentMatched = true
+        }
+      }
+    }
+
+    // Format dépense "500 Zémidjan" (montant en tête après suppression du préfixe "-")
+    if (!segmentMatched && penColor === 'red') {
+      const amountFirstMatch = cleanedText.match(/^(\d{2,7})\s*(?:f|fcfa|cfa|francs)?\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s'-]*)$/i)
+      if (amountFirstMatch) {
+        const price = parseInt(amountFirstMatch[1], 10)
+        const label = amountFirstMatch[2].trim()
+        if (price > 0 && label) {
+          const art = resolveArticleWithPackaging(label, 1, price, catalog)
           articles.push(art)
           totalFacture += price
           segmentMatched = true

@@ -907,6 +907,24 @@ export default function JournalPage() {
                       <span className="hidden md:inline text-xs">Scanner</span>
                     </button>
 
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPen(selectedPen === 'red' ? 'blue' : 'red')}
+                      className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1 flex-shrink-0 cursor-pointer active:scale-[0.97] border ${
+                        selectedPen === 'red'
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 shadow-2xs'
+                          : 'bg-[#faf5e8] hover:bg-rose-50 text-rose-700 border-rose-200'
+                      }`}
+                      title={
+                        selectedPen === 'red'
+                          ? 'Mode Dépense actif (cliquer pour revenir en Vente)'
+                          : 'Basculer en mode Dépense (sortie de caisse)'
+                      }
+                    >
+                      <span className="font-mono font-bold leading-none">−</span>
+                      <span className="hidden sm:inline text-xs">Dépense</span>
+                    </button>
+
                     <div className="hidden sm:inline-block font-mono text-xs font-medium text-stone-600 tabular-nums flex-shrink-0 min-w-[45px] text-center bg-[#faf5e8] border border-[#e2d6be] px-2 py-1 rounded-lg">
                       {currentTime || '--:--'}
                     </div>
