@@ -104,7 +104,26 @@ export function RealValueCalculatorModal({
   const activeTiers: InfallibleTier[] = useMemo(() => {
     const rawUnitCost = multiplier > 0 ? cartonCost / multiplier : 0
 
-    const merged = autoTiers.map(tier => {
+    // Garantir la présence du palier Lot personnalisable même pour les produits à l'unité (multiplier = 1)
+    const baseTiers = autoTiers.some(t => t.id === 'lot3')
+      ? autoTiers
+      : [
+          ...autoTiers,
+          {
+            id: 'lot3' as const,
+            label: `Lot de ${lotSize > 1 ? lotSize : 3} pièces`,
+            pieces: lotSize > 1 ? lotSize : 3,
+            suggestedPrice: unitSalePrice * (lotSize > 1 ? lotSize : 3),
+            realCost: Math.round(rawUnitCost * (lotSize > 1 ? lotSize : 3)),
+            netProfit: 0,
+            marginPercent: 0,
+            unitEquivalentPrice: unitSalePrice,
+            isLoss: false,
+            isInconsistent: false,
+          },
+        ]
+
+    const merged = baseTiers.map(tier => {
       let effectiveTier = tier
 
       // Palier Lot personnalisable (taille libre : 2, 3, 4, 5, 6… ou 0 = pas de lot)

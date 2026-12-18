@@ -344,6 +344,12 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
     try {
       audioFeedback.playInkStamp()
 
+      const resolvedLotPrice = activeData.lot_price || 0
+      const resolvedLotQty =
+        resolvedLotPrice > 0
+          ? (activeData.lot_quantity && activeData.lot_quantity > 1 ? activeData.lot_quantity : 3)
+          : (activeData.lot_quantity || 0)
+
       const formState: StockFormState = {
         name: activeData.name.trim(),
         initial_stock: activeData.initial_stock,
@@ -359,8 +365,8 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
         wholesale_price: activeData.wholesale_price,
         half_package_price: activeData.half_package_price,
         quarter_package_price: activeData.quarter_package_price,
-        lot_quantity: activeData.lot_quantity,
-        lot_price: activeData.lot_price,
+        lot_quantity: resolvedLotQty,
+        lot_price: resolvedLotPrice,
         trade_type: activeData.trade_type,
         barcode: '',
       }
@@ -937,12 +943,17 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
                   type="number"
                   value={activeData.lot_price || ''}
                   placeholder="Prix"
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const priceVal = parseFloat(e.target.value) || 0
                     setOverrides((prev) => ({
                       ...prev,
-                      lot_price: parseFloat(e.target.value) || 0,
+                      lot_price: priceVal,
+                      lot_quantity:
+                        priceVal > 0 && !(prev.lot_quantity || activeData.lot_quantity)
+                          ? 3
+                          : prev.lot_quantity,
                     }))
-                  }
+                  }}
                   className="w-14 text-center font-bold text-xs text-emerald-950 outline-none tabular-nums"
                 />
                 <span className="text-[10px] text-gray-400">F</span>
