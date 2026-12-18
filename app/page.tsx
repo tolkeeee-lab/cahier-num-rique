@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 
-const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '').replace(/[^\d]/g, '')
+const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '2290192901817').replace(/[^\d]/g, '')
 
 const PRICING_PLANS = [
   {

@@ -49,7 +49,7 @@ export interface TranslatedError {
 
 const STORAGE_KEY = 'cahier_error_logs'
 const MAX_LOGS = 50
-const DEFAULT_SUPPORT_PHONE = '+22997000000'
+const DEFAULT_SUPPORT_PHONE = '+2290192901817'
 
 // Mémoire de secours si localStorage est indisponible ou saturé
 let inMemoryLogs: AppErrorRecord[] = []
