@@ -62,6 +62,10 @@ export function getItemPurchaseValue(item: StockItem): number {
   if (mult > 1) {
     const wholeCartons = Math.floor(stock / mult)
     const extraUnits = stock % mult
+    const explicitPkgCost = Number((item as any).package_cost || 0)
+    if (explicitPkgCost > 0) {
+      return Math.round((wholeCartons * explicitPkgCost) + (extraUnits * (explicitPkgCost / mult)))
+    }
     let cartonCost = Math.round(cost * mult)
 
     // Reconstitution du prix exact du carton sans artefact d'arrondi de division
