@@ -9,10 +9,69 @@ import {
   Calculator,
   CheckCircle2,
   Clock,
+  MessageCircle,
   Package,
   Play,
   ShieldCheck,
 } from 'lucide-react'
+
+const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '').replace(/[^\d]/g, '')
+
+const PRICING_PLANS = [
+  {
+    id: 'solo',
+    name: 'Boutique Solo',
+    tagline: 'Pour démarrer sereinement sur 1 point de vente',
+    monthly: 2500,
+    annual: 25000,
+    dailyHint: '85 F / jour',
+    featured: false,
+    features: [
+      '1 boutique · écritures illimitées',
+      'Mode hors-ligne + synchro PC & mobile',
+      'Gestion de stock & tarifs par paliers',
+      'Livre des dettes + relances WhatsApp 1-clic',
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'Pro & Équipe',
+    tagline: 'Le choix des boutiques avec vendeur ou gérant',
+    monthly: 5000,
+    annual: 50000,
+    dailyHint: '165 F / jour',
+    featured: true,
+    badge: 'Populaire',
+    features: [
+      'Tout le plan Boutique Solo',
+      'Comptes employés (marges & achats masqués)',
+      'Clôture de caisse Z avec billetage',
+      'Comptabilité, bilan réel & export SYSCOHADA',
+      'Conseiller boutique IA inclus',
+    ],
+  },
+  {
+    id: 'multi',
+    name: 'Multi-Boutiques',
+    tagline: 'Pour grossistes et réseaux jusqu’à 5 boutiques',
+    monthly: 10000,
+    annual: 100000,
+    dailyHint: '330 F / jour',
+    featured: false,
+    features: [
+      'Jusqu’à 5 boutiques sur un seul compte',
+      'Suivi temps réel de toutes les caisses',
+      'Gestion multi-équipes & journal d’audit',
+      'Support WhatsApp prioritaire 7j/7',
+    ],
+  },
+] as const
+
+function buildWhatsAppSubscribeUrl(planName: string, priceLabel: string): string {
+  const text = `Bonjour, je souhaite activer l'abonnement Cahier Numérique — offre ${planName} (${priceLabel}) par Mobile Money.`
+  const base = SUPPORT_WHATSAPP ? `https://wa.me/${SUPPORT_WHATSAPP}` : 'https://wa.me/'
+  return `${base}?text=${encodeURIComponent(text)}`
+}
 
 const BIC_COLORS = [
   { label: 'Vente', dot: 'bg-[#1d4ed8]' },
@@ -23,6 +82,7 @@ const BIC_COLORS = [
 
 export default function LandingPage() {
   const [authError, setAuthError] = useState<string | null>(null)
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -64,6 +124,12 @@ export default function LandingPage() {
           </Link>
 
           <div className="flex items-center gap-4">
+            <a
+              href="#tarifs"
+              className="hidden sm:inline text-xs font-medium text-stone-600 hover:text-stone-900 transition-colors"
+            >
+              Tarifs
+            </a>
             <Link
               href="/presentation"
               className="text-xs font-medium text-stone-600 hover:text-stone-900 transition-colors flex items-center gap-1.5"
@@ -290,6 +356,154 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Section Tarifs FCFA & Mobile Money */}
+      <section id="tarifs" className="max-w-6xl mx-auto px-6 py-20 space-y-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="max-w-xl space-y-2.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-emerald-800">
+              Tarifs transparents en FCFA
+            </span>
+            <h2 className="text-2xl md:text-3xl font-semibold tracking-[-0.025em] text-stone-900">
+              Rentabilisé dès la première dette client récupérée
+            </h2>
+            <p className="text-stone-600 text-sm md:text-base leading-relaxed">
+              Commencez avec <strong>14 jours d&apos;essai gratuit</strong> sans carte bancaire, puis activez votre formule en 2 minutes par Mobile Money.
+            </p>
+          </div>
+
+          {/* Switcher Mensuel / Annuel */}
+          <div className="inline-flex items-center p-1 bg-[#faf5e8] border border-[#e2d6be] rounded-xl self-start md:self-auto">
+            <button
+              type="button"
+              onClick={() => setBillingCycle('monthly')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                billingCycle === 'monthly'
+                  ? 'bg-[#064e3b] text-white shadow-2xs'
+                  : 'text-stone-700 hover:text-stone-950'
+              }`}
+            >
+              Mensuel
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle('annual')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                billingCycle === 'annual'
+                  ? 'bg-[#064e3b] text-white shadow-2xs'
+                  : 'text-stone-700 hover:text-stone-950'
+              }`}
+            >
+              <span>Annuel</span>
+              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                billingCycle === 'annual'
+                  ? 'bg-amber-400 text-stone-950'
+                  : 'bg-emerald-100 text-emerald-900'
+              }`}>
+                2 mois offerts
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+          {PRICING_PLANS.map((plan) => {
+            const amount = billingCycle === 'monthly' ? plan.monthly : plan.annual
+            const periodLabel = billingCycle === 'monthly' ? '/ mois' : '/ an'
+            const formattedPrice = `${amount.toLocaleString('fr-FR')} FCFA ${periodLabel}`
+            const waUrl = buildWhatsAppSubscribeUrl(plan.name, formattedPrice)
+
+            return (
+              <div
+                key={plan.id}
+                className={`rounded-2xl p-6 flex flex-col justify-between space-y-6 border transition-colors ${
+                  plan.featured
+                    ? 'bg-[#064e3b] text-white border-[#064e3b] shadow-[0_18px_36px_-14px_rgba(6,78,59,0.45),inset_0_1px_0_0_rgba(255,255,255,0.16)]'
+                    : 'bg-[#faf5e8] text-stone-900 border-[#e2d6be] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.85)]'
+                }`}
+              >
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className={`text-base font-semibold tracking-[-0.01em] ${plan.featured ? 'text-white' : 'text-stone-950'}`}>
+                        {plan.name}
+                      </h3>
+                      <p className={`text-xs mt-1 leading-snug ${plan.featured ? 'text-emerald-100/85' : 'text-stone-600'}`}>
+                        {plan.tagline}
+                      </p>
+                    </div>
+                    {'badge' in plan && plan.badge && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-400 text-stone-950 text-[10px] font-semibold uppercase tracking-[0.04em] flex-shrink-0">
+                        {plan.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={`pt-3 border-t ${plan.featured ? 'border-white/15' : 'border-[#e2d6be]'}`}>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-semibold font-mono tabular-nums tracking-tight">
+                        {amount.toLocaleString('fr-FR')}
+                      </span>
+                      <span className={`text-xs font-mono ${plan.featured ? 'text-emerald-200' : 'text-stone-600'}`}>
+                        FCFA {periodLabel}
+                      </span>
+                    </div>
+                    <p className={`text-[11px] font-mono mt-1 ${plan.featured ? 'text-amber-300' : 'text-emerald-800'}`}>
+                      {billingCycle === 'monthly'
+                        ? `Soit ~${plan.dailyHint}`
+                        : `Économisez ${(plan.monthly * 2).toLocaleString('fr-FR')} FCFA / an`}
+                    </p>
+                  </div>
+
+                  <ul className="space-y-2.5 text-xs sm:text-sm">
+                    {plan.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <CheckCircle2
+                          className={`w-4 h-4 flex-shrink-0 mt-0.5 ${plan.featured ? 'text-amber-300' : 'text-emerald-700'}`}
+                          strokeWidth={1.75}
+                        />
+                        <span className={plan.featured ? 'text-emerald-50' : 'text-stone-700'}>
+                          {feat}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.97] ${
+                      plan.featured
+                        ? 'bg-amber-400 hover:bg-amber-300 text-stone-950'
+                        : 'bg-[#064e3b] hover:bg-[#075e47] text-white'
+                    }`}
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>S&apos;abonner via WhatsApp</span>
+                  </a>
+                  <Link
+                    href="/journal"
+                    className={`w-full py-2 px-4 rounded-xl text-[11px] font-medium flex items-center justify-center transition-colors ${
+                      plan.featured
+                        ? 'text-emerald-100 hover:bg-white/10'
+                        : 'text-stone-600 hover:bg-stone-200/50 hover:text-stone-900'
+                    }`}
+                  >
+                    Essayer 14 jours gratuitement
+                  </Link>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        <p className="text-center text-xs font-mono text-stone-600">
+          Paiement Mobile Money accepté : MTN MoMo · Moov Money · Wave · Orange Money — Activation immédiate sur votre boutique.
+        </p>
       </section>
 
       {/* Section CTA finale */}
