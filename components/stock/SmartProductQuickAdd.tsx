@@ -732,7 +732,7 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
               <label className="text-[10px] text-rose-900 font-semibold uppercase flex items-center justify-between">
                 <span className="flex items-center gap-1">
                   <Coins className="w-3 h-3 text-rose-700" />
-                  <span>3. Coût d'Achat</span>
+                  <span>{isPackagingCarton ? '3. Achat carton' : '3. Achat unitaire'}</span>
                 </span>
                 {activeData.unit_cost === 0 && (
                   <span className="text-[9px] text-rose-700 font-bold bg-rose-100 px-1 rounded">
@@ -763,7 +763,7 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
                     }
                   }}
                   onKeyDown={(e) => handleCellKeyDown(e, priceInputRef)}
-                  placeholder="Ex: 20000"
+                  placeholder={isPackagingCarton ? 'Ex: 20000' : 'Ex: 350'}
                   className="w-full font-semibold text-xs text-rose-950 bg-white border border-rose-300 rounded-lg px-2 py-1.5 focus:border-rose-600 focus:ring-1 focus:ring-rose-400 outline-none tabular-nums"
                 />
                 <span className="text-xs font-semibold text-rose-900">F</span>
@@ -773,7 +773,9 @@ export const SmartProductQuickAdd: React.FC<SmartProductQuickAddProps> = ({
                 {isPackagingCarton ? (
                   <span>Soit {formatPrice(activeData.unit_cost)} / pc</span>
                 ) : (
-                  <span>Prix payé au fournisseur</span>
+                  <span>
+                    Prix d&apos;achat unitaire{totalBatchCost > 0 ? ` · Total : ${formatPrice(totalBatchCost)}` : ''}
+                  </span>
                 )}
               </div>
             </div>
