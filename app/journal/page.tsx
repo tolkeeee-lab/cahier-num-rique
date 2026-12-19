@@ -50,7 +50,7 @@ import { useSaleCreation } from '@/hooks/useSaleCreation'
 import { useTactileMenu } from '@/hooks/useTactileMenu'
 import { useOfflineSync } from '@/hooks/useOfflineSync'
 import { useInputPipeline, StockConfirmationData, PriceChangeData, WizardPrefill } from '@/hooks/useInputPipeline'
-import { saveOfflineProduct, getOfflineProducts, saveOfflineSale, markAsSynced, generateOfflineId, OfflineSale } from '@/lib/offlineDb'
+import { saveOfflineProduct, getOfflineProducts, saveOfflineSale, markAsSynced, generateOfflineId, getOfflineCashClosings, OfflineSale } from '@/lib/offlineDb'
 import { broadcastInstantSync } from '@/lib/realtimeSync'
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
@@ -60,7 +60,7 @@ import { getPens } from '@/lib/penUtils'
 import { getTodayDateString } from '@/lib/dateUtils'
 import { isEmployeeRole } from '@/lib/roleUtils'
 import { findShopIdByCode, isRealUuid, formatShortShopCode } from '@/lib/shopCodeUtils'
-import { Send, Loader, Zap, ScanLine } from 'lucide-react'
+import { Send, Loader, Zap, ScanLine, Clock, Share2, X, ShieldCheck } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -380,6 +380,8 @@ export default function JournalPage() {
   // Modales secondaires
   const [showCashAdjustment, setShowCashAdjustment] = useState(false)
   const [showCashClosing, setShowCashClosing] = useState(false)
+  const [dismissedEveningReminder, setDismissedEveningReminder] = useState(false)
+  const [dismissedTrialBanner, setDismissedTrialBanner] = useState(false)
   const [showAssistantModal, setShowAssistantModal] = useState(false)
   const [showBarcodeScannerModal, setShowBarcodeScannerModal] = useState(false)
   const [showSyscohadaModal, setShowSyscohadaModal] = useState(false)
@@ -808,6 +810,138 @@ export default function JournalPage() {
           {/* Corps principal — Hauteur Maximisée */}
           <div className="p-1 sm:p-2 md:p-2.5 flex-1 min-h-0 flex flex-col justify-between overflow-hidden space-y-1">
             <JournalPostIt message={postItMessage} onDismiss={() => setPostItMessage(null)} />
+
+            {/* Bandeau discret Essai 14 jours & Activation Mobile Money (patron uniquement, hors admin/actif) */}
+            {(() => {
+              const email = (mappedUser?.email || '').toLowerCase().trim()
+              const isAdminUser = ['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com'].includes(email)
+              const isSubscribed = (user as any)?.user_metadata?.subscription_status === 'active'
+              const createdAtRaw = (user as any)?.created_at
+              if (dismissedTrialBanner || isEmployeeRole(effectiveRole) || isAdminUser || isSubscribed || !createdAtRaw) {
+                return null
+              }
+              const daysElapsed = Math.max(0, Math.floor((Date.now() - new Date(createdAtRaw).getTime()) / 86400000))
+              const daysLeft = Math.max(0, 14 - daysElapsed)
+              const isUrgent = daysLeft <= 3
+              const waNumber = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '2290192901817').replace(/[^\d]/g, '')
+              const msg = `Bonjour ! Je souhaite activer mon abonnement Cahier Numérique par Mobile Money.\nBoutique : ${shopManager.shopName || 'Ma Boutique'} (Code : ${formatShortShopCode(shopManager.shopId)})\nCompte : ${email || 'non précisé'}`
+              const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`
+
+              return (
+                <div
+                  className={`flex-shrink-0 flex items-center justify-between gap-2 flex-wrap px-3 py-1.5 rounded-xl border text-xs ${
+                    isUrgent
+                      ? 'bg-amber-50 border-amber-300 text-amber-950'
+                      : 'bg-[#faf5e8] border-[#e2d6be] text-stone-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <ShieldCheck className={`w-3.5 h-3.5 flex-shrink-0 ${isUrgent ? 'text-amber-700' : 'text-emerald-700'}`} strokeWidth={1.75} />
+                    <span className="truncate">
+                      {daysLeft > 0 ? (
+                        <>
+                          Essai gratuit : <strong className="font-mono tabular-nums">{daysLeft} jour{daysLeft > 1 ? 's' : ''}</strong> restant{daysLeft > 1 ? 's' : ''}
+                        </>
+                      ) : (
+                        <strong>Essai gratuit terminé</strong>
+                      )}
+                      <span className="hidden sm:inline text-stone-500"> · À partir de 2 500 FCFA/mois</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-[#064e3b] hover:bg-[#075e47] text-white text-[11px] font-semibold transition-colors active:scale-[0.97]"
+                    >
+                      Activer (Mobile Money)
+                    </a>
+                    {daysLeft > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDismissedTrialBanner(true)}
+                        className="p-1 rounded-md text-stone-400 hover:text-stone-700 cursor-pointer"
+                        title="Masquer pour cette session"
+                      >
+                        <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
+
+            {/* Rappel automatique de Clôture Z le soir (dès 19h00 si non faite) + Bilan WhatsApp 1-clic */}
+            {(() => {
+              if (dismissedEveningReminder || isEmployeeRole(effectiveRole) || !shopManager.shopId) return null
+              const nowHour = new Date().getHours()
+              if (nowHour < 19) return null
+              const todayStr = getTodayDateString()
+              const todaySalesCount = (journalData.sales || []).filter((s) => s.status !== 'crossed_out').length
+              if (todaySalesCount === 0) return null
+              const hasClosedToday = getOfflineCashClosings(shopManager.shopId).some((c) => c.date === todayStr)
+              if (hasClosedToday) return null
+
+              const handleShareEveningRecap = () => {
+                const todayCa = (journalData.sales || [])
+                  .filter(
+                    (s) =>
+                      s.status !== 'crossed_out' &&
+                      (['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(s.type || '') ||
+                        s.pen_color === 'blue' ||
+                        s.pen_color === 'yellow') &&
+                      s.type !== 'client_request' &&
+                      s.type !== 'payment_client' &&
+                      s.type !== 'cash_adjustment'
+                  )
+                  .reduce((sum, s) => sum + Number(s.total || 0), 0)
+                const lowStockCount = (getOfflineProducts(shopManager.shopId) || []).filter((p) => {
+                  const curr = (p as any).current_stock ?? p.initial_stock ?? 0
+                  return curr <= (p.alert_threshold ?? 5)
+                }).length
+                const dateFr = new Date().toLocaleDateString('fr-FR')
+                const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`
+                const recap = `*BILAN DU SOIR — ${shopManager.shopName || 'Ma Boutique'}*\nDate : ${dateFr}\n\n• Ventes du jour (CA) : *${fmt(todayCa)}*\n• Tiroir-caisse actuel : *${fmt(journalData.tiroirCaisse)}*\n• Crédits clients dehors : ${fmt(journalData.argentDehors)}\n• Nos dettes fournisseurs : ${fmt(journalData.nosDettes)}${lowStockCount > 0 ? `\n• Alertes stock faible : *${lowStockCount} produit(s)*` : ''}\n\n_Envoyé via Cahier Numérique_`
+                window.open(`https://wa.me/?text=${encodeURIComponent(recap)}`, '_blank')
+              }
+
+              return (
+                <div className="flex-shrink-0 flex items-center justify-between gap-2 flex-wrap px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Clock className="w-3.5 h-3.5 text-amber-700 flex-shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">
+                      <strong>Fin de journée</strong> · Pensez à votre Clôture Z ({todaySalesCount} opération{todaySalesCount > 1 ? 's' : ''})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowCashClosing(true)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-stone-950 text-[11px] font-semibold transition-colors active:scale-[0.97] cursor-pointer"
+                    >
+                      Faire la clôture
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleShareEveningRecap}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100/70 text-amber-950 border border-amber-300 text-[11px] font-medium flex items-center gap-1 transition-colors active:scale-[0.97] cursor-pointer"
+                    >
+                      <Share2 className="w-3 h-3" strokeWidth={1.75} />
+                      <span>Bilan WhatsApp</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDismissedEveningReminder(true)}
+                      className="p-1 rounded-md text-amber-700/70 hover:text-amber-950 cursor-pointer"
+                      title="Masquer ce soir"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </div>
+              )
+            })()}
 
             {activeTab === 'cahier' && (
               <div className="flex-1 min-h-0 flex flex-col space-y-1 overflow-hidden">

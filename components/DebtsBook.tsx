@@ -47,6 +47,7 @@ export function DebtsBook({
   const [searchQuery, setSearchQuery] = useState('')
   const [debtTypeFilter, setDebtTypeFilter] = useState<'all' | 'client' | 'supplier'>(isEmployee ? 'client' : 'all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'settled'>('pending')
+  const [onlyToFollowUp, setOnlyToFollowUp] = useState(false)
   const [sortBy, setSortBy] = useState<DebtSortOption>('amount_desc')
   const [activeRepayDebt, setActiveRepayDebt] = useState<Debt | null>(null)
 
@@ -356,8 +357,34 @@ export function DebtsBook({
     [debts, isEmployee]
   )
 
+  const todayStr = getTodayDateString()
+  const isDebtToFollowUp = useCallback(
+    (d: Debt) => {
+      if (d.status === 'settled' || (d as any).status === 'paid' || d.amount_owed <= 0 || d.debt_type === 'supplier') {
+        return false
+      }
+      const key = `client:${(d.client_name || '').trim().toLowerCase()}`
+      const hist = historyByKey.get(key) || []
+      const dueMatch = (d.notes || '').match(/\[Échéance:\s*(\d{4}-\d{2}-\d{2})\]/i)
+      const dueDate = d.due_date || dueMatch?.[1]
+      if (dueDate && dueDate <= todayStr) return true
+      const rawDate = d.created_at || hist[0]?.date
+      if (!rawDate) return false
+      const dt = new Date(rawDate)
+      if (isNaN(dt.getTime())) return false
+      return Math.floor((Date.now() - dt.getTime()) / 86400000) >= 7
+    },
+    [historyByKey, todayStr]
+  )
+
+  const followUpCount = useMemo(
+    () => visibleDebts.filter(isDebtToFollowUp).length,
+    [visibleDebts, isDebtToFollowUp]
+  )
+
   const filteredDebts = useMemo(() => {
     const list = visibleDebts.filter((d) => {
+      if (onlyToFollowUp && !isDebtToFollowUp(d)) return false
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase()
         const matchName = (d.client_name || '').toLowerCase().includes(q)
@@ -382,7 +409,7 @@ export function DebtsBook({
       if (sortBy === 'name_asc') return (a.client_name || '').localeCompare(b.client_name || '', 'fr')
       return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
     })
-  }, [visibleDebts, searchQuery, debtTypeFilter, statusFilter, sortBy])
+  }, [visibleDebts, searchQuery, debtTypeFilter, statusFilter, sortBy, onlyToFollowUp, isDebtToFollowUp])
 
   const pendingClientDebts = visibleDebts.filter(
     (d) => d.status === 'pending' && (d as any).status !== 'paid' && d.amount_owed > 0 && d.debt_type !== 'supplier'
@@ -407,6 +434,25 @@ export function DebtsBook({
         totalRecovered={totalRecovered}
         isEmployee={isEmployee}
       />
+
+      {followUpCount > 0 && (
+        <div className="flex items-center justify-between gap-2 flex-wrap px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300/80 text-xs text-amber-950">
+          <span>
+            <strong className="font-mono tabular-nums">{followUpCount}</strong> dette{followUpCount > 1 ? 's' : ''} client à relancer (≥ 7 jours ou échéance atteinte)
+          </span>
+          <button
+            type="button"
+            onClick={() => setOnlyToFollowUp((prev) => !prev)}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors active:scale-[0.97] cursor-pointer ${
+              onlyToFollowUp
+                ? 'bg-amber-700 text-white'
+                : 'bg-white hover:bg-amber-100 text-amber-950 border border-amber-300'
+            }`}
+          >
+            {onlyToFollowUp ? 'Tout afficher' : 'Voir uniquement à relancer'}
+          </button>
+        </div>
+      )}
 
       <DebtFilterBar
         searchQuery={searchQuery}

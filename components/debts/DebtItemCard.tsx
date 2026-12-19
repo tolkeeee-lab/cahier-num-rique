@@ -80,6 +80,14 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
   const isOverdue = !isSettled && Boolean(effectiveDueDate && effectiveDueDate < todayStr)
   const isDueToday = !isSettled && Boolean(effectiveDueDate && effectiveDueDate === todayStr)
 
+  const rawRefDate = debt.created_at || history[0]?.date
+  const refDateObj = rawRefDate ? new Date(rawRefDate) : null
+  const daysSinceCreated =
+    refDateObj && !isNaN(refDateObj.getTime())
+      ? Math.max(0, Math.floor((Date.now() - refDateObj.getTime()) / 86400000))
+      : 0
+  const isAgingAlert = !isSettled && !isSupplier && !isOverdue && !isDueToday && daysSinceCreated >= 7
+
   const paidAmount = Number(debt.paid_amount || 0)
   const totalContracted = Number(debt.amount_owed || 0) + paidAmount
   const paidPercent = totalContracted > 0 ? Math.min(100, Math.round((paidAmount / totalContracted) * 100)) : 0
@@ -191,6 +199,12 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                   <span className="inline-flex items-center gap-1 text-stone-600">
                     <Calendar className="w-3 h-3" strokeWidth={1.75} />
                     <span>Promesse {new Date(effectiveDueDate).toLocaleDateString('fr-FR')}</span>
+                  </span>
+                )}
+                {isAgingAlert && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300/80 font-medium text-[10px]">
+                    <AlertTriangle className="w-3 h-3 text-amber-700" strokeWidth={1.75} />
+                    <span>À relancer · {daysSinceCreated} j</span>
                   </span>
                 )}
               </div>
