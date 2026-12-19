@@ -10,6 +10,9 @@ const PLAN_MRR_DEFAULTS: Record<string, number> = {
   solo: 2500,
   pro: 5000,
   multi: 10000,
+  solo_annual: 2083,
+  pro_annual: 4167,
+  multi_annual: 8333,
   lifetime: 0,
 }
 
@@ -197,12 +200,12 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json()
-    const shopId = String(body.shopId || '').trim()
+    const shopId = String(body.shopId || body.shop_id || '').trim()
     if (!shopId) {
       return NextResponse.json({ error: 'Identifiant boutique manquant.' }, { status: 400 })
     }
 
-    const ownerEmail = String(body.ownerEmail || '').toLowerCase().trim()
+    const ownerEmail = String(body.ownerEmail || body.owner_email || '').toLowerCase().trim()
     const isProtectedLifetime = LIFETIME_OWNER_EMAILS.includes(ownerEmail)
     if (isProtectedLifetime && body.subscription_status === 'suspended') {
       return NextResponse.json(
@@ -314,7 +317,7 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
     has_shop_record: boolean
     sync_status: 'active' | 'idle' | 'warning'
     subscription_status: 'trial' | 'active' | 'lifetime' | 'suspended'
-    subscription_plan: 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime'
+    subscription_plan: 'trial' | 'solo' | 'pro' | 'multi' | 'solo_annual' | 'pro_annual' | 'multi_annual' | 'lifetime'
     monthly_revenue_fcfa: number
     suspended_reason?: string | null
   }> = {}

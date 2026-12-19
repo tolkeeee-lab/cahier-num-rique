@@ -80,6 +80,11 @@ export const AdminStatsCards: React.FC<AdminStatsCardsProps> = ({ kpis, shops = 
         <p className="text-lg font-semibold text-white font-mono truncate tabular-nums">
           {formatPrice(totalMrr)}<span className="text-[11px] font-normal text-emerald-200"> /mois</span>
         </p>
+        {totalMrr > 0 && (
+          <p className="text-[10px] font-mono tabular-nums text-emerald-200/80">
+            ≈ {formatPrice(totalMrr * 12)} /an
+          </p>
+        )}
       </div>
 
       <div className="bg-[#faf5e8] p-4 rounded-xl border border-[#e2d6be] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] space-y-1">

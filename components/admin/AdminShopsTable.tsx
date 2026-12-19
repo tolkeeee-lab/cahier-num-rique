@@ -4,9 +4,19 @@ import React, { useMemo, useState } from 'react'
 import { formatPrice } from '@/lib/penUtils'
 import { Search, Eye, Users, X, MessageCircle, Download, ArrowUpDown, Ban, CheckCircle2, Crown, Loader } from 'lucide-react'
 
+export type AdminSubscriptionPlan =
+  | 'trial'
+  | 'solo'
+  | 'pro'
+  | 'multi'
+  | 'solo_annual'
+  | 'pro_annual'
+  | 'multi_annual'
+  | 'lifetime'
+
 export interface AdminShopBillingPatch {
   subscription_status?: 'trial' | 'active' | 'lifetime' | 'suspended'
-  subscription_plan?: 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime'
+  subscription_plan?: AdminSubscriptionPlan
   monthly_revenue_fcfa?: number
   suspended_reason?: string | null
 }
@@ -25,21 +35,25 @@ export interface AdminShop {
   has_shop_record?: boolean
   sync_status?: 'active' | 'idle' | 'warning'
   subscription_status?: 'trial' | 'active' | 'lifetime' | 'suspended'
-  subscription_plan?: 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime'
+  subscription_plan?: AdminSubscriptionPlan
   monthly_revenue_fcfa?: number
   suspended_reason?: string | null
 }
 
 const PLAN_OPTIONS: Array<{
-  value: 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime'
+  value: AdminSubscriptionPlan
   label: string
   mrr: number
+  annualTotal?: number
   status: 'trial' | 'active' | 'lifetime'
 }> = [
   { value: 'trial', label: 'Essai · 0 F', mrr: 0, status: 'trial' },
   { value: 'solo', label: 'Solo · 2 500 F/mois', mrr: 2500, status: 'active' },
   { value: 'pro', label: 'Pro · 5 000 F/mois', mrr: 5000, status: 'active' },
   { value: 'multi', label: 'Multi · 10 000 F/mois', mrr: 10000, status: 'active' },
+  { value: 'solo_annual', label: 'Solo Annuel · 25 000 F/an', mrr: 2083, annualTotal: 25000, status: 'active' },
+  { value: 'pro_annual', label: 'Pro Annuel · 50 000 F/an', mrr: 4167, annualTotal: 50000, status: 'active' },
+  { value: 'multi_annual', label: 'Multi Annuel · 100 000 F/an', mrr: 8333, annualTotal: 100000, status: 'active' },
   { value: 'lifetime', label: 'Accès à vie', mrr: 0, status: 'lifetime' },
 ]
 
@@ -206,7 +220,7 @@ export const AdminShopsTable: React.FC<AdminShopsTableProps> = ({
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank')
   }
 
-  const handlePlanChange = async (shop: AdminShop, nextPlan: 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime') => {
+  const handlePlanChange = async (shop: AdminShop, nextPlan: AdminSubscriptionPlan) => {
     if (!onUpdateShopBilling) return
     const opt = PLAN_OPTIONS.find((p) => p.value === nextPlan)
     if (!opt) return
@@ -404,9 +418,9 @@ export const AdminShopsTable: React.FC<AdminShopsTableProps> = ({
                           <select
                             value={currentPlan}
                             disabled={isUpdating || !onUpdateShopBilling}
-                            onChange={(e) => handlePlanChange(shop, e.target.value as 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime')}
+                            onChange={(e) => handlePlanChange(shop, e.target.value as AdminSubscriptionPlan)}
                             className="px-2 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-medium text-stone-800 focus:outline-none focus:border-emerald-700 cursor-pointer disabled:opacity-50"
-                            title="Définir la formule mensuelle de cette boutique"
+                            title="Définir la formule mensuelle ou annuelle de cette boutique"
                           >
                             {PLAN_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -420,9 +434,21 @@ export const AdminShopsTable: React.FC<AdminShopsTableProps> = ({
                               <span>Suspendue</span>
                             </span>
                           ) : Number(shop.monthly_revenue_fcfa || 0) > 0 ? (
-                            <span className="text-[11px] font-mono tabular-nums font-semibold text-emerald-700">
-                              +{formatPrice(Number(shop.monthly_revenue_fcfa || 0))}/mois
-                            </span>
+                            (() => {
+                              const matchedOpt = PLAN_OPTIONS.find((p) => p.value === currentPlan)
+                              if (matchedOpt?.annualTotal) {
+                                return (
+                                  <span className="text-[11px] font-mono tabular-nums font-semibold text-emerald-700">
+                                    {formatPrice(matchedOpt.annualTotal)}/an <span className="text-[10px] text-stone-500 font-normal">(≈ {formatPrice(Number(shop.monthly_revenue_fcfa || 0))}/m)</span>
+                                  </span>
+                                )
+                              }
+                              return (
+                                <span className="text-[11px] font-mono tabular-nums font-semibold text-emerald-700">
+                                  +{formatPrice(Number(shop.monthly_revenue_fcfa || 0))}/mois
+                                </span>
+                              )
+                            })()
                           ) : (
                             <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-medium font-mono tabular-nums ${trial.tone}`}>
                               {trial.label}
