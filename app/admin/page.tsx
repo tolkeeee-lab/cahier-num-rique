@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { Store, Lock, LogOut, RefreshCw, ArrowLeft } from 'lucide-react'
+import { Store, Lock, LogOut, RefreshCw, ArrowLeft, UserPlus } from 'lucide-react'
 import { AdminStatsCards } from '@/components/admin/AdminStatsCards'
 import { AdminShopsTable } from '@/components/admin/AdminShopsTable'
 import { AdminSubscriptionModal } from '@/components/admin/AdminSubscriptionModal'
+import { AdminProspectsTab } from '@/components/admin/AdminProspectsTab'
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
 
 interface AdminKPIs {
@@ -36,6 +37,7 @@ export default function SuperAdminPage() {
   const [kpis, setKpis] = useState<AdminKPIs | null>(null)
   const [shops, setShops] = useState<AdminShop[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+  const [adminTab, setAdminTab] = useState<'network' | 'prospects'>('network')
 
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null)
   const [selectedShopName, setSelectedShopName] = useState('')
@@ -229,14 +231,47 @@ export default function SuperAdminPage() {
           </div>
         </div>
 
-        <AdminStatsCards kpis={kpis} shops={shops} />
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#faf5e8] border border-[#e2d6be]">
+          <button
+            type="button"
+            onClick={() => setAdminTab('network')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors active:scale-[0.97] cursor-pointer ${
+              adminTab === 'network'
+                ? 'bg-[#064e3b] text-white shadow-2xs'
+                : 'text-stone-700 hover:text-stone-950 hover:bg-white/70'
+            }`}
+          >
+            <Store className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span>Boutiques réseau ({shops.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminTab('prospects')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors active:scale-[0.97] cursor-pointer ${
+              adminTab === 'prospects'
+                ? 'bg-[#064e3b] text-white shadow-2xs'
+                : 'text-stone-700 hover:text-stone-950 hover:bg-white/70'
+            }`}
+          >
+            <UserPlus className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span>Prospection terrain</span>
+          </button>
+        </div>
 
-        <AdminShopsTable
-          shops={shops}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onInspectShop={handleInspectShop}
-        />
+        {adminTab === 'network' ? (
+          <>
+            <AdminStatsCards kpis={kpis} shops={shops} />
+
+            <AdminShopsTable
+              shops={shops}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onInspectShop={handleInspectShop}
+            />
+          </>
+        ) : (
+          <AdminProspectsTab />
+        )}
 
         <AdminSubscriptionModal
           isOpen={!!selectedShopId}
