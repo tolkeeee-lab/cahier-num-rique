@@ -3,35 +3,42 @@ import { supabase, isBackendSupabaseConfigured } from '@/lib/supabase'
 import { getItemCashDelta } from '@/lib/sales/cashDrawerCalculator'
 
 const isSupabaseConfigured = isBackendSupabaseConfigured
+const LIFETIME_OWNER_EMAILS = ['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com']
+
+const PLAN_MRR_DEFAULTS: Record<string, number> = {
+  trial: 0,
+  solo: 2500,
+  pro: 5000,
+  multi: 10000,
+  lifetime: 0,
+}
+
+async function authorizeAdminRequest(request: NextRequest): Promise<{ isAuthorized: boolean; authenticatedEmail: string }> {
+  const authHeader = request.headers.get('authorization') || ''
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+  const headerAdminEmail = (request.headers.get('x-admin-email') || '').toLowerCase().trim()
+
+  if (isSupabaseConfigured() && token) {
+    const { data: { user }, error: authErr } = await supabase.auth.getUser(token)
+    if (!authErr && user) {
+      const authenticatedEmail = (user.email || '').toLowerCase().trim()
+      const role = user.app_metadata?.role
+      const isEmailConfirmed = Boolean(user.email_confirmed_at || (user as { confirmed_at?: string | null }).confirmed_at)
+      if (isEmailConfirmed && (role === 'super_admin' || LIFETIME_OWNER_EMAILS.includes(authenticatedEmail))) {
+        return { isAuthorized: true, authenticatedEmail }
+      }
+    }
+  } else if (process.env.NODE_ENV === 'development' && !isSupabaseConfigured()) {
+    if (LIFETIME_OWNER_EMAILS.includes(headerAdminEmail) || headerAdminEmail.endsWith('@cahier.admin')) {
+      return { isAuthorized: true, authenticatedEmail: headerAdminEmail }
+    }
+  }
+  return { isAuthorized: false, authenticatedEmail: '' }
+}
 
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization') || ''
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim()
-    const headerAdminEmail = request.headers.get('x-admin-email') || ''
-    
-    let isAuthorized = false
-    let authenticatedEmail = ''
-
-    if (isSupabaseConfigured() && token) {
-      const { data: { user }, error: authErr } = await supabase.auth.getUser(token)
-      if (!authErr && user) {
-        authenticatedEmail = (user.email || '').toLowerCase().trim()
-        const role = user.app_metadata?.role
-        const allowedEmails = ['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com']
-        const isEmailConfirmed = Boolean(user.email_confirmed_at || (user as { confirmed_at?: string | null }).confirmed_at)
-        if (isEmailConfirmed && (role === 'super_admin' || allowedEmails.includes(authenticatedEmail))) {
-          isAuthorized = true
-        }
-      }
-    } else if (process.env.NODE_ENV === 'development' && !isSupabaseConfigured()) {
-      // Tolérance locale uniquement quand Supabase n'est pas encore provisionné
-      const allowedEmails = ['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com']
-      if (allowedEmails.includes(headerAdminEmail) || headerAdminEmail.endsWith('@cahier.admin')) {
-        isAuthorized = true
-      }
-    }
-
+    const { isAuthorized } = await authorizeAdminRequest(request)
     if (!isAuthorized) {
       return NextResponse.json({ error: 'Accès non autorisé : session administrateur valide requise.' }, { status: 403 })
     }
@@ -121,7 +128,7 @@ export async function GET(request: NextRequest) {
 
       // 2. Récupérer les boutiques canoniques, produits et transactions pour agrégations & santé sync
       const [{ data: shopsRows }, { data: productsRows }, { data: sales, error: salesError }] = await Promise.all([
-        supabase.from('shops').select('id, name, shop_code, owner_id, created_at'),
+        supabase.from('shops').select('*'),
         supabase.from('products').select('id, shop_id'),
         supabase
           .from('sales')
@@ -179,6 +186,86 @@ export async function GET(request: NextRequest) {
   }
 }
 
+export async function PATCH(request: NextRequest) {
+  try {
+    const { isAuthorized } = await authorizeAdminRequest(request)
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Accès non autorisé : session administrateur valide requise.' }, { status: 403 })
+    }
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json({ error: 'Supabase non configuré sur le serveur' }, { status: 503 })
+    }
+
+    const body = await request.json()
+    const shopId = String(body.shopId || '').trim()
+    if (!shopId) {
+      return NextResponse.json({ error: 'Identifiant boutique manquant.' }, { status: 400 })
+    }
+
+    const ownerEmail = String(body.ownerEmail || '').toLowerCase().trim()
+    const isProtectedLifetime = LIFETIME_OWNER_EMAILS.includes(ownerEmail)
+    if (isProtectedLifetime && body.subscription_status === 'suspended') {
+      return NextResponse.json(
+        { error: 'Ce compte fondateur dispose d’un accès à vie et ne peut pas être suspendu.' },
+        { status: 403 }
+      )
+    }
+
+    const updates: Record<string, any> = {}
+    if (body.subscription_plan !== undefined) {
+      const plan = isProtectedLifetime ? 'lifetime' : String(body.subscription_plan)
+      updates.subscription_plan = plan
+      if (body.monthly_revenue_fcfa === undefined && Object.prototype.hasOwnProperty.call(PLAN_MRR_DEFAULTS, plan)) {
+        updates.monthly_revenue_fcfa = PLAN_MRR_DEFAULTS[plan]
+      }
+      if (body.subscription_status === undefined) {
+        updates.subscription_status = plan === 'lifetime' ? 'lifetime' : plan === 'trial' ? 'trial' : 'active'
+      }
+    }
+    if (body.subscription_status !== undefined) {
+      updates.subscription_status = isProtectedLifetime ? 'lifetime' : String(body.subscription_status)
+      if (updates.subscription_status !== 'suspended') {
+        updates.suspended_reason = null
+      }
+    }
+    if (body.monthly_revenue_fcfa !== undefined) {
+      updates.monthly_revenue_fcfa = Math.max(0, Math.round(Number(body.monthly_revenue_fcfa) || 0))
+    }
+    if (body.suspended_reason !== undefined) {
+      updates.suspended_reason = body.suspended_reason ? String(body.suspended_reason).trim() : null
+    }
+
+    const { data, error } = await (supabase.from('shops') as any)
+      .update(updates)
+      .eq('id', shopId)
+      .select()
+      .maybeSingle()
+
+    if (error) {
+      const msg = String(error.message || '')
+      if (msg.includes('subscription_status') || msg.includes('monthly_revenue_fcfa') || error.code === '42703') {
+        return NextResponse.json(
+          {
+            error:
+              'Les colonnes abonnement ne sont pas encore créées sur Supabase. Exécutez la migration 020_shop_subscription_controls.sql dans SQL Editor.',
+            needsMigration: true,
+          },
+          { status: 400 }
+        )
+      }
+      throw error
+    }
+
+    return NextResponse.json({ success: true, shop: data })
+  } catch (err) {
+    console.error('Erreur PATCH /api/admin:', err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Erreur lors de la mise à jour de la boutique.' },
+      { status: 500 }
+    )
+  }
+}
+
 // Fonction de formatage propre des noms de boutiques
 function formatShopName(sid: string, ownerName?: string): string {
   if (ownerName && ownerName !== 'Utilisateur' && ownerName !== 'Propriétaire' && !ownerName.startsWith('Commerçant')) {
@@ -226,6 +313,10 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
     last_sale_at: string | null
     has_shop_record: boolean
     sync_status: 'active' | 'idle' | 'warning'
+    subscription_status: 'trial' | 'active' | 'lifetime' | 'suspended'
+    subscription_plan: 'trial' | 'solo' | 'pro' | 'multi' | 'lifetime'
+    monthly_revenue_fcfa: number
+    suspended_reason?: string | null
   }> = {}
 
   // 0. Pré-charger toutes les boutiques officielles de public.shops + mapper owner_id -> email
@@ -237,10 +328,16 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
 
   for (const sr of shopsRows) {
     if (!sr?.id) continue
+    const ownerEmail = (sr.owner_id && userEmailById.get(sr.owner_id)) || ''
+    const isLifetime = LIFETIME_OWNER_EMAILS.includes(ownerEmail.toLowerCase().trim())
+    const rawPlan = isLifetime ? 'lifetime' : (sr.subscription_plan || 'trial')
+    const rawStatus = isLifetime ? 'lifetime' : (sr.subscription_status || 'trial')
+    const rawMrr = isLifetime ? 0 : Number(sr.monthly_revenue_fcfa ?? PLAN_MRR_DEFAULTS[rawPlan] ?? 0)
+
     shopMap[sr.id] = {
       shop_id: sr.id,
       name: sr.name || formatShopName(sr.id),
-      owner_email: (sr.owner_id && userEmailById.get(sr.owner_id)) || '',
+      owner_email: ownerEmail,
       transactions_count: 0,
       products_count: 0,
       total_sales: 0,
@@ -250,12 +347,17 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
       last_sale_at: null,
       has_shop_record: true,
       sync_status: 'idle',
+      subscription_status: rawStatus,
+      subscription_plan: rawPlan,
+      monthly_revenue_fcfa: Number.isFinite(rawMrr) ? rawMrr : 0,
+      suspended_reason: sr.suspended_reason || null,
     }
   }
 
   // 1. Identifier les boutiques et leurs propriétaires/employés
   users.forEach(u => {
     const sid = resolveCanonicalShopId(u.shop_id)
+    const isLifetimeUser = LIFETIME_OWNER_EMAILS.includes((u.email || '').toLowerCase().trim())
     if (!shopMap[sid]) {
       shopMap[sid] = {
         shop_id: sid,
@@ -270,6 +372,10 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
         last_sale_at: null,
         has_shop_record: canonicalShops.has(sid),
         sync_status: canonicalShops.has(sid) ? 'idle' : 'warning',
+        subscription_status: isLifetimeUser ? 'lifetime' : 'trial',
+        subscription_plan: isLifetimeUser ? 'lifetime' : 'trial',
+        monthly_revenue_fcfa: 0,
+        suspended_reason: null,
       }
     }
     if (u.role === 'owner') {
@@ -277,6 +383,12 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
         shopMap[sid].name = formatShopName(sid, u.name)
       }
       shopMap[sid].owner_email = u.email
+      if (isLifetimeUser) {
+        shopMap[sid].subscription_status = 'lifetime'
+        shopMap[sid].subscription_plan = 'lifetime'
+        shopMap[sid].monthly_revenue_fcfa = 0
+        shopMap[sid].suspended_reason = null
+      }
     }
     shopMap[sid].employees_count += 1
   })
@@ -306,6 +418,10 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
         last_sale_at: null,
         has_shop_record: canonicalShops.has(sid),
         sync_status: canonicalShops.has(sid) ? 'idle' : 'warning',
+        subscription_status: 'trial',
+        subscription_plan: 'trial',
+        monthly_revenue_fcfa: 0,
+        suspended_reason: null,
       }
     }
 
@@ -391,6 +507,10 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
   const totalUsers = Math.max(users.length, totalBoutiques)
   const globalTransactions = sales.filter(s => s.status !== 'crossed_out').length
   const globalVolumeSales = shopsList.reduce((acc, s) => acc + s.total_sales, 0)
+  const totalMonthlyRevenue = shopsList
+    .filter(s => s.subscription_status === 'active')
+    .reduce((acc, s) => acc + (s.monthly_revenue_fcfa || 0), 0)
+  const suspendedCount = shopsList.filter(s => s.subscription_status === 'suspended').length
 
   const formattedSales = sales.map(s => ({
     id: s.id,
@@ -418,7 +538,9 @@ function buildAdminStats(users: any[], sales: any[], shopsRows: any[] = [], prod
       totalBoutiques,
       totalUsers,
       globalTransactions,
-      globalVolumeSales
+      globalVolumeSales,
+      totalMonthlyRevenue,
+      suspendedCount,
     },
     shops: shopsList,
     users: formattedUsers,

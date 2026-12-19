@@ -60,7 +60,7 @@ import { getPens } from '@/lib/penUtils'
 import { getTodayDateString } from '@/lib/dateUtils'
 import { isEmployeeRole } from '@/lib/roleUtils'
 import { findShopIdByCode, isRealUuid, formatShortShopCode } from '@/lib/shopCodeUtils'
-import { Send, Loader, Zap, ScanLine, Clock, Share2, X, ShieldCheck } from 'lucide-react'
+import { Send, Loader, Zap, ScanLine, Clock, Share2, X, ShieldCheck, Ban, MessageCircle, RefreshCw, LogOut } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -382,6 +382,10 @@ export default function JournalPage() {
   const [showCashClosing, setShowCashClosing] = useState(false)
   const [dismissedEveningReminder, setDismissedEveningReminder] = useState(false)
   const [dismissedTrialBanner, setDismissedTrialBanner] = useState(false)
+  const [shopSubscription, setShopSubscription] = useState<{
+    status: 'trial' | 'active' | 'lifetime' | 'suspended'
+    reason?: string | null
+  } | null>(null)
   const [showAssistantModal, setShowAssistantModal] = useState(false)
   const [showBarcodeScannerModal, setShowBarcodeScannerModal] = useState(false)
   const [showSyscohadaModal, setShowSyscohadaModal] = useState(false)
@@ -403,6 +407,40 @@ export default function JournalPage() {
 
   const shopManager = useShopManager(mappedUser)
   const effectiveRole = shopManager.employeeRole || mappedUser?.role || 'owner'
+
+  // Vérification du statut d'abonnement / suspension de la boutique active (jamais bloqué pour les comptes fondateur / accès à vie)
+  useEffect(() => {
+    if (!isConfigured || !shopManager.shopId || !isRealUuid(shopManager.shopId)) {
+      setShopSubscription(null)
+      return
+    }
+    const userEmail = (mappedUser?.email || '').toLowerCase().trim()
+    if (['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com'].includes(userEmail)) {
+      setShopSubscription({ status: 'lifetime', reason: null })
+      return
+    }
+    let cancelled = false
+    const checkStatus = async () => {
+      try {
+        const { data, error } = await supabaseClient
+          .from('shops')
+          .select('subscription_status, suspended_reason')
+          .eq('id', shopManager.shopId)
+          .maybeSingle()
+        if (cancelled || error || !data) return
+        const rawStatus = (data as any).subscription_status
+        if (rawStatus === 'suspended' || rawStatus === 'active' || rawStatus === 'lifetime' || rawStatus === 'trial') {
+          setShopSubscription({ status: rawStatus, reason: (data as any).suspended_reason || null })
+        }
+      } catch {
+        // Si les colonnes n'existent pas encore en base, on ne bloque jamais l'utilisateur
+      }
+    }
+    checkStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [isConfigured, shopManager.shopId, mappedUser?.email])
   const { isOnline, pendingCount, syncStatus, setSyncStatus, refreshPendingCount } = useNetworkStatus(shopManager.shopId)
   const extraShopIds = useMemo(() => {
     const ids = new Set<string>()
@@ -743,6 +781,63 @@ export default function JournalPage() {
     )
   }
 
+  // ── Garde de suspension (impayé) ───────────────────────────────────────────
+  if (shopSubscription?.status === 'suspended') {
+    const waNumber = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '2290192901817').replace(/[^\d]/g, '')
+    const msg = `Bonjour ! Ma boutique *${shopManager.shopName || 'Ma Boutique'}* (${formatShortShopCode(shopManager.shopId)}) est suspendue. Je souhaite régler mon abonnement Mobile Money pour la réactiver.`
+    const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`
+
+    return (
+      <div className="min-h-screen bg-[#f5efe0] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#faf5e8] border border-[#e2d6be] rounded-2xl p-6 shadow-md space-y-5 text-center">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center">
+            <Ban className="w-6 h-6 text-rose-700" strokeWidth={1.75} />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-semibold text-stone-900">Accès temporairement suspendu</h1>
+            <p className="text-xs text-stone-600">
+              Boutique : <span className="font-semibold text-stone-900">{shopManager.shopName || 'Ma Boutique'}</span>
+              {' · '}
+              <span className="font-mono tabular-nums">{formatShortShopCode(shopManager.shopId)}</span>
+            </p>
+            <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 mt-2">
+              {shopSubscription.reason || "Votre abonnement mensuel n'est pas encore réglé. Vos données et votre historique restent 100 % sauvegardés."}
+            </p>
+          </div>
+          <div className="space-y-2.5">
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
+            >
+              <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
+              <span>Réactiver par Mobile Money (WhatsApp)</span>
+            </a>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+              >
+                <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Vérifier l&apos;accès</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+              >
+                <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Quitter</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
@@ -823,7 +918,10 @@ export default function JournalPage() {
             {(() => {
               const email = (mappedUser?.email || '').toLowerCase().trim()
               const isAdminUser = ['admin@cahier.com', 'tolkeeee@gmail.com', 'tolkeeeee@gmail.com'].includes(email)
-              const isSubscribed = (user as any)?.user_metadata?.subscription_status === 'active'
+              const isSubscribed =
+                (user as any)?.user_metadata?.subscription_status === 'active' ||
+                shopSubscription?.status === 'active' ||
+                shopSubscription?.status === 'lifetime'
               const createdAtRaw = (user as any)?.created_at
               if (dismissedTrialBanner || isEmployeeRole(effectiveRole) || isAdminUser || isSubscribed || !createdAtRaw) {
                 return null

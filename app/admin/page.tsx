@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Store, Lock, LogOut, RefreshCw, ArrowLeft, UserPlus } from 'lucide-react'
 import { AdminStatsCards } from '@/components/admin/AdminStatsCards'
-import { AdminShopsTable } from '@/components/admin/AdminShopsTable'
+import { AdminShopsTable, AdminShop, AdminShopBillingPatch } from '@/components/admin/AdminShopsTable'
 import { AdminSubscriptionModal } from '@/components/admin/AdminSubscriptionModal'
 import { AdminProspectsTab } from '@/components/admin/AdminProspectsTab'
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
@@ -14,17 +14,8 @@ interface AdminKPIs {
   totalUsers: number
   globalTransactions: number
   globalVolumeSales: number
-}
-
-interface AdminShop {
-  shop_id: string
-  name: string
-  owner_email: string
-  transactions_count: number
-  total_sales: number
-  cash_balance: number
-  employees_count: number
-  created_at: string
+  totalMonthlyRevenue?: number
+  suspendedCount?: number
 }
 
 export default function SuperAdminPage() {
@@ -38,6 +29,8 @@ export default function SuperAdminPage() {
   const [shops, setShops] = useState<AdminShop[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [adminTab, setAdminTab] = useState<'network' | 'prospects'>('network')
+  const [updatingShopId, setUpdatingShopId] = useState<string | null>(null)
+  const [billingNotice, setBillingNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null)
   const [selectedShopName, setSelectedShopName] = useState('')
@@ -147,6 +140,48 @@ export default function SuperAdminPage() {
       console.error('Erreur chargement journal boutique:', e)
     } finally {
       setLoadingJournal(false)
+    }
+  }
+
+  const handleUpdateShopBilling = async (shop: AdminShop, patch: AdminShopBillingPatch) => {
+    setUpdatingShopId(shop.shop_id)
+    setBillingNotice(null)
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (isSupabaseClientConfigured()) {
+        const { data: { session } } = await supabaseClient.auth.getSession()
+        if (session?.access_token) {
+          headers['Authorization'] = `Bearer ${session.access_token}`
+        }
+      }
+      if (adminEmail) {
+        headers['x-admin-email'] = adminEmail
+      }
+      const res = await fetch('/api/admin', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          shop_id: shop.shop_id,
+          owner_email: shop.owner_email,
+          ...patch,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || 'Mise à jour impossible')
+      }
+      await loadAdminData()
+      setBillingNotice({
+        type: 'ok',
+        text:
+          patch.subscription_status === 'suspended'
+            ? `La boutique « ${shop.name} » est maintenant suspendue.`
+            : `Formule / statut mis à jour pour « ${shop.name} ».`,
+      })
+    } catch (err: any) {
+      setBillingNotice({ type: 'err', text: err?.message || 'Erreur lors de la mise à jour.' })
+    } finally {
+      setUpdatingShopId(null)
     }
   }
 
@@ -260,6 +295,25 @@ export default function SuperAdminPage() {
 
         {adminTab === 'network' ? (
           <>
+            {billingNotice && (
+              <div
+                className={`px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                  billingNotice.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                <span>{billingNotice.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setBillingNotice(null)}
+                  className="text-[11px] underline cursor-pointer"
+                >
+                  Fermer
+                </button>
+              </div>
+            )}
+
             <AdminStatsCards kpis={kpis} shops={shops} />
 
             <AdminShopsTable
@@ -267,6 +321,8 @@ export default function SuperAdminPage() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               onInspectShop={handleInspectShop}
+              onUpdateShopBilling={handleUpdateShopBilling}
+              updatingShopId={updatingShopId}
             />
           </>
         ) : (
