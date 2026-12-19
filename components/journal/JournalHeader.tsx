@@ -72,6 +72,7 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
 }) => {
   const { features } = useFeatures()
   const labels = getActivityLabels(activity)
+  const isEmployee = isEmployeeRole(userRole)
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
   const [isStandalone, setIsStandalone] = useState(false)
@@ -378,8 +379,8 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
         </div>
       </div>
 
-      {/* Rangée 2 : Tiroirs KPI Défilables Horizontalement sur Mobile (et Grille 3 colonnes sur Écran Large) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 font-mono sm:grid sm:grid-cols-3 w-full">
+      {/* Rangée 2 : Tiroirs KPI Défilables Horizontalement sur Mobile (2 colonnes employé, 3 colonnes patron) */}
+      <div className={`flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 font-mono sm:grid w-full ${isEmployee ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
         {/* Tiroir Cash */}
         <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 relative flex flex-col justify-center border ${
           tiroirCaisse < 0
@@ -393,7 +394,7 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
               <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${tiroirCaisse < 0 ? 'bg-rose-600' : 'bg-emerald-600'}`} />
               <span>{labels.tiroirCash}</span>
             </span>
-            {onOpenCashAdjustment && (
+            {!isEmployee && onOpenCashAdjustment && (
               <button
                 type="button"
                 onClick={onOpenCashAdjustment}
@@ -426,23 +427,25 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
           </div>
         </div>
 
-        {/* Nos Dettes */}
-        <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 flex flex-col justify-center border ${
-          nosDettes > 0
-            ? 'bg-violet-50/90 border-violet-300/80'
-            : 'bg-[#faf5e8] border-stone-900/10'
-        }`}>
-          <div className={`flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
-            nosDettes > 0 ? 'text-violet-800' : 'text-stone-600'
+        {/* Nos Dettes (patron uniquement — jamais exposé à un employé) */}
+        {!isEmployee && (
+          <div className={`flex-shrink-0 min-w-[140px] sm:min-w-0 sm:flex-1 rounded-xl px-3 py-1.5 flex flex-col justify-center border ${
+            nosDettes > 0
+              ? 'bg-violet-50/90 border-violet-300/80'
+              : 'bg-[#faf5e8] border-stone-900/10'
           }`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-violet-600 flex-shrink-0" /><span>{labels.nosDettes}</span>
+            <div className={`flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+              nosDettes > 0 ? 'text-violet-800' : 'text-stone-600'
+            }`}>
+              <span className="w-1.5 h-1.5 rounded-full bg-violet-600 flex-shrink-0" /><span>{labels.nosDettes}</span>
+            </div>
+            <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
+              nosDettes > 0 ? 'text-violet-950' : 'text-stone-900'
+            }`}>
+              {formatPrice(nosDettes)}
+            </div>
           </div>
-          <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
-            nosDettes > 0 ? 'text-violet-950' : 'text-stone-900'
-          }`}>
-            {formatPrice(nosDettes)}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   )

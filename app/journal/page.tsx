@@ -601,16 +601,24 @@ export default function JournalPage() {
 
   // ── Nombre de créances en attente pour le badge de l'onglet ───────────────
   const pendingDebtsCount = useMemo(() => {
+    const hideSupplierDebts = isEmployeeRole(effectiveRole)
     const debtMap = new Map<string, number>()
     journalData.allSales.forEach(s => {
       if (s.status === 'crossed_out') return
+      const isSupplierOp =
+        s.type === 'purchase_credit' ||
+        s.type === 'payment_supplier' ||
+        s.pen_color === 'purple'
+      if (hideSupplierDebts && isSupplierOp) return
+
       const name = (s.client || (s as any).client_name || '').trim().toLowerCase()
       if (!name) return
-      const current = debtMap.get(name) || 0
-      if (s.type === 'sale_credit' || (s.debt || 0) > 0) {
-        debtMap.set(name, current + Number(s.debt || s.total || 0))
-      } else if (s.type === 'payment_client') {
-        debtMap.set(name, Math.max(0, current - Number(s.paid || s.total || 0)))
+      const key = `${isSupplierOp ? 'supplier' : 'client'}:${name}`
+      const current = debtMap.get(key) || 0
+      if (s.type === 'sale_credit' || s.type === 'purchase_credit' || (s.debt || 0) > 0) {
+        debtMap.set(key, current + Number(s.debt || s.total || 0))
+      } else if (s.type === 'payment_client' || s.type === 'payment_supplier') {
+        debtMap.set(key, Math.max(0, current - Number(s.paid || s.total || 0)))
       }
     })
     let count = 0
@@ -618,7 +626,7 @@ export default function JournalPage() {
       if (val > 0) count++
     })
     return count
-  }, [journalData.allSales])
+  }, [journalData.allSales, effectiveRole])
 
   // ── Horloge ──────────────────────────────────────────────────────────────
   useEffect(() => {
