@@ -13,7 +13,7 @@ import { ExpressAdjustmentModal } from '@/components/stock/ExpressAdjustmentModa
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
 import { StockFormState } from '@/components/stock/types'
 import { getItemPurchaseValue, formatPrice } from '@/components/stock/stockUtils'
-import { CheckCircle2, History, Package, Tag, TrendingUp, X } from 'lucide-react'
+import { CheckCircle2, History, Package, Plus, Tag, TrendingUp, X } from 'lucide-react'
 import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
@@ -201,6 +201,16 @@ export function StockManager({
       input.scrollIntoView({ behavior: 'smooth', block: 'center' })
       input.focus()
     }
+  }
+
+  const handleCreateFromUntracked = (item: { name: string; lastSalePrice: number }) => {
+    setEditingProduct(null)
+    setFormData({
+      ...defaultFormData,
+      name: item.name,
+      unit_price: item.lastSalePrice || 0,
+    })
+    setIsProductModalOpen(true)
   }
 
   const handleOpenEditModal = (p: Product) => {
@@ -1067,6 +1077,69 @@ export function StockManager({
     })
   }, [filteredProducts, sortBy, stockHistoryMetrics.productStats])
 
+  // Produits vendus dans le cahier qui n'ont pas encore de fiche stock (reconstitution progressive)
+  const untrackedSoldItems = useMemo(() => {
+    const sourceSales = sales && sales.length > 0 ? sales : getOfflineSales(shopId)
+    const catalogNames = products.map((p) => p.name.toLowerCase().trim()).filter(Boolean)
+    const catalogSet = new Set(catalogNames)
+    const ignored = new Set([
+      'article',
+      'articles',
+      'article(s)',
+      'divers',
+      'vente',
+      'apport',
+      'retrait',
+      'dépense',
+      'depense',
+      'transport',
+      'loyer',
+      'remboursement',
+      'acompte',
+    ])
+
+    const map = new Map<string, { name: string; totalSold: number; lastSalePrice: number }>()
+    for (const s of sourceSales) {
+      if (!s || s.status === 'crossed_out') continue
+      const isClientSale =
+        ['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(s.type || '') ||
+        s.pen_color === 'blue' ||
+        s.pen_color === 'yellow'
+      if (
+        !isClientSale ||
+        s.type === 'client_request' ||
+        s.type === 'payment_client' ||
+        s.type === 'cash_adjustment' ||
+        s.type === 'stock_damage' ||
+        s.type === 'personal_use' ||
+        !Array.isArray(s.articles)
+      ) {
+        continue
+      }
+
+      for (const art of s.articles) {
+        const rawName = (art.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim()
+        const norm = rawName.toLowerCase()
+        if (!norm || norm.length < 2 || ignored.has(norm)) continue
+        if (catalogSet.has(norm) || catalogNames.some((c) => norm.startsWith(`${c} `) || c === norm)) continue
+
+        const qty = Number(art.pieces_count || art.quantity || 1)
+        const price = Number(art.unit_price || 0)
+        const prev = map.get(norm)
+        if (prev) {
+          prev.totalSold += qty
+          if (price > 0) prev.lastSalePrice = price
+        } else {
+          map.set(norm, { name: rawName, totalSold: qty, lastSalePrice: price })
+        }
+      }
+    }
+
+    return Array.from(map.values())
+      .sort((a, b) => b.totalSold - a.totalSold)
+      .slice(0, 8)
+  }, [sales, shopId, products])
+
   const handleMergeProducts = async (sourceId: string, targetId: string) => {
     setMerging(true)
     try {
@@ -1286,6 +1359,38 @@ export function StockManager({
           onOpenBarcodeScanner={() => setShowBarcodeScannerModal(true)}
           disabled={saving}
         />
+      )}
+
+      {/* Reconstitution progressive : articles déjà vendus au cahier mais sans fiche stock */}
+      {!isEmployee && untrackedSoldItems.length > 0 && (
+        <div className="rounded-xl border border-blue-200/90 bg-blue-50/70 px-3.5 py-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="text-xs font-semibold text-blue-950">
+              Vendus sans fiche stock ({untrackedSoldItems.length})
+              <span className="font-normal text-blue-900/75 ml-1.5 hidden sm:inline">
+                — Créez leur fiche en 1 clic pour suivre le stock et le bénéfice réel
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {untrackedSoldItems.map((item) => (
+              <button
+                key={item.name}
+                type="button"
+                onClick={() => handleCreateFromUntracked(item)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100/70 border border-blue-200 text-xs text-stone-800 transition-colors active:scale-[0.97] cursor-pointer"
+                title={`Créer la fiche stock pour ${item.name}`}
+              >
+                <Plus className="w-3 h-3 text-blue-700" strokeWidth={2} />
+                <span className="font-medium">{item.name}</span>
+                <span className="font-mono tabular-nums text-[10px] text-stone-500">
+                  {item.totalSold} vendu{item.totalSold > 1 ? 's' : ''}
+                  {item.lastSalePrice > 0 ? ` · ${formatPrice(item.lastSalePrice)}` : ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       <StockToolbar
