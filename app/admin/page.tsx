@@ -229,7 +229,7 @@ export default function SuperAdminPage() {
           </div>
         </div>
 
-        <AdminStatsCards kpis={kpis} />
+        <AdminStatsCards kpis={kpis} shops={shops} />
 
         <AdminShopsTable
           shops={shops}
