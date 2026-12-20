@@ -274,7 +274,8 @@ export function resolveTransactionPricesFromCatalog(
   }
 
   let explicitClientName = ''
-  const explicitClientRegex = /\s+(?:client|pour)\s+([A-Za-zÀ-ÿ0-9]+(?:[-'\s][A-Za-zÀ-ÿ0-9]+)*)$/i
+  // Un nom de client commence toujours par une lettre (jamais "pour 75" qui est un prix de lot !)
+  const explicitClientRegex = /\s+(?:client|pour)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9]*(?:[-'\s][A-Za-zÀ-ÿ0-9]+)*)$/i
   const explicitClientMatch = workingText.match(explicitClientRegex)
   if (explicitClientMatch) {
     explicitClientName = explicitClientMatch[1].trim()
@@ -389,14 +390,24 @@ export function resolveTransactionPricesFromCatalog(
   const resolvedArticles: any[] = []
   const resolvedTextParts: string[] = []
   const unresolvedNames: string[] = []
+  let trailingClient = explicitClientName
 
-  for (const part of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]
+    const isLastPart = i === parts.length - 1
     let qty = 1
     let productName = part
     let explicitPrice: number | null = null
+    let explicitIsLotTotal = false
 
-    const priceSepMatch = part.match(/\s*(?:à|a|@)\s*(\d+)$/i)
-    if (priceSepMatch) {
+    const pourTotalMatch = part.match(/\s+(?:pour|lot)\s+(\d+)(?:\s*(?:f|fcfa|cfa))?$/i)
+    const priceSepMatch = !pourTotalMatch ? part.match(/\s*(?:à|a|@)\s*(\d+)(?:\s*(?:f|fcfa|cfa))?$/i) : null
+
+    if (pourTotalMatch) {
+      explicitPrice = parseInt(pourTotalMatch[1], 10)
+      explicitIsLotTotal = true
+      productName = part.substring(0, pourTotalMatch.index).trim()
+    } else if (priceSepMatch) {
       explicitPrice = parseInt(priceSepMatch[1], 10)
       productName = part.substring(0, priceSepMatch.index).trim()
     } else {
@@ -420,12 +431,36 @@ export function resolveTransactionPricesFromCatalog(
 
     if (explicitPrice !== null) {
       const textOut = packMatch
-        ? `${qty} ${packMatch[1]} de ${searchName} à ${explicitPrice}`
-        : `${qty} ${searchName} à ${explicitPrice}`
+        ? `${qty} ${packMatch[1]} de ${searchName} ${explicitIsLotTotal ? 'pour' : 'à'} ${explicitPrice}`
+        : `${qty} ${searchName} ${explicitIsLotTotal ? 'pour' : 'à'} ${explicitPrice}`
       resolvedTextParts.push(textOut)
-      resolvedArticles.push({ nom: searchName, quantite: qty, prix_unitaire: explicitPrice })
+      resolvedArticles.push({
+        nom: searchName,
+        quantite: qty,
+        prix_unitaire: explicitIsLotTotal ? Math.round(explicitPrice / Math.max(1, qty)) : explicitPrice,
+      })
     } else {
-      const product = findInCatalog(searchName, offlineProducts, menuItems)
+      let product = findInCatalog(searchName, offlineProducts, menuItems)
+
+      // Sur le dernier article, tolérer un nom de client collé en fin (ex: "2 Savon BF Koffi")
+      if (!product && isLastPart && searchName.includes(' ')) {
+        const lowerSearch = searchName.toLowerCase()
+        const sortedByLen = [...offlineProducts]
+          .filter((p) => p?.name && p.name.trim().length >= 2)
+          .sort((a, b) => b.name.length - a.name.length)
+        for (const candidate of sortedByLen) {
+          const lowerCand = candidate.name.toLowerCase().trim()
+          if (lowerSearch.startsWith(`${lowerCand} `)) {
+            const remainder = searchName.slice(candidate.name.trim().length).trim()
+            if (remainder && !/^\d+$/.test(remainder)) {
+              product = candidate
+              if (!trailingClient) trailingClient = remainder
+              break
+            }
+          }
+        }
+      }
+
       if (product) {
         let unitPrice = isPurchase
           ? (packMatch ? product.unit_cost * (product.multiplier || 1) : product.unit_cost)
@@ -453,8 +488,15 @@ export function resolveTransactionPricesFromCatalog(
 
   if (resolvedTextParts.length === 0 && unresolvedNames.length === 0) return null
 
+  const multiSuffixParts: string[] = []
+  if (trailingClient) multiSuffixParts.push(`client ${trailingClient}`)
+  if (paymentSuffix) multiSuffixParts.push(paymentSuffix)
+  const finalMultiText = multiSuffixParts.length > 0
+    ? `${resolvedTextParts.join(', ')} ${multiSuffixParts.join(' ')}`
+    : resolvedTextParts.join(', ')
+
   return {
-    resolvedText: resolvedTextParts.join(', '),
+    resolvedText: finalMultiText,
     articles: resolvedArticles,
     unresolvedNames,
   }

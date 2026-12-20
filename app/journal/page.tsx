@@ -912,7 +912,13 @@ export default function JournalPage() {
 
           {/* Corps principal — Hauteur Maximisée */}
           <div className="p-1 sm:p-2 md:p-2.5 flex-1 min-h-0 flex flex-col justify-between overflow-hidden space-y-1">
-            <JournalPostIt message={postItMessage} onDismiss={() => setPostItMessage(null)} />
+            <JournalPostIt
+              message={postItMessage || saleCreation.postItWarning}
+              onDismiss={() => {
+                setPostItMessage(null)
+                saleCreation.setPostItWarning(null)
+              }}
+            />
 
             {/* Bandeau discret Essai 14 jours & Activation Mobile Money (patron uniquement, hors admin/actif) */}
             {(() => {
