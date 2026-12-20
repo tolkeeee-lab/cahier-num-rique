@@ -552,8 +552,8 @@ export function useInputPipeline(callbacks: PipelineCallbacks) {
         const productsList = resolvedResult.unresolvedNames.map(n => `« ${n} »`).join(', ')
         onWarning(
           resolvedResult.unresolvedNames.length === 1
-            ? `Le produit ${productsList} n'a pas été trouvé dans le catalogue. Précisez son prix (ex: ${resolvedResult.unresolvedNames[0]} à 600) ou ajoutez-le au stock.`
-            : `Les produits ${productsList} n'ont pas été trouvés dans le catalogue. Précisez leurs prix.`
+            ? `Le produit ${productsList} n'a pas de prix de vente enregistré. Précisez son prix (ex: ${resolvedResult.unresolvedNames[0]} à 350) ou renseignez-le dans Stock Produits.`
+            : `Les produits ${productsList} n'ont pas de prix de vente enregistré. Précisez leurs prix (ex: produit à 500).`
         )
         return false
       }

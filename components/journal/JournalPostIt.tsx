@@ -12,17 +12,19 @@ export const JournalPostIt: React.FC<JournalPostItProps> = ({ message, onDismiss
   if (!message) return null
 
   return (
-    <div className="mb-4 bg-amber-500/10 border-l-4 border-amber-500 text-amber-200 p-4 rounded-r-xl relative shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
-      <div className="flex items-start gap-3">
-        <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
-        <div className="flex-grow text-xs font-mono leading-relaxed">
+    <div className="mb-2 bg-amber-50 border border-amber-300 border-l-4 border-l-amber-600 text-amber-950 px-3.5 py-2.5 rounded-xl relative shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" strokeWidth={2} />
+        <div className="flex-grow text-xs font-medium leading-relaxed whitespace-pre-line">
           {message}
         </div>
         <button
+          type="button"
           onClick={onDismiss}
-          className="p-1 text-amber-400 hover:text-amber-200 transition-colors rounded-lg"
+          className="p-1 text-amber-800 hover:text-amber-950 hover:bg-amber-200/70 transition-colors rounded-lg cursor-pointer"
+          title="Fermer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" strokeWidth={2} />
         </button>
       </div>
     </div>
