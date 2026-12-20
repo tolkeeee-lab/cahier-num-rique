@@ -87,7 +87,20 @@ export const ShopProfileSettings: React.FC<ShopProfileSettingsProps> = ({
             onClick={handleCopyCode}
             className="ml-1 text-amber-800 hover:text-amber-950 active:scale-[0.97] font-bold flex items-center gap-1 bg-amber-200/60 hover:bg-amber-300/80 px-2 py-0.5 rounded-lg transition-colors duration-100 ease-out cursor-pointer"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-green-700" strokeWidth={1.75} /> : <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
+            <span className="relative inline-flex w-3.5 h-3.5 items-center justify-center">
+              <Copy
+                className={`w-3.5 h-3.5 absolute transition-all duration-200 ${
+                  copied ? 'opacity-0 scale-50 -rotate-45' : 'opacity-100 scale-100 rotate-0'
+                }`}
+                strokeWidth={1.75}
+              />
+              <Check
+                className={`w-3.5 h-3.5 text-emerald-700 absolute transition-all duration-200 ${
+                  copied ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 rotate-45'
+                }`}
+                strokeWidth={2.25}
+              />
+            </span>
             <span>{copied ? 'Copié !' : 'Copier'}</span>
           </button>
         </div>

@@ -209,6 +209,57 @@ textarea:focus {
   transition: background-color 150ms var(--ease-press), color 150ms var(--ease-press), border-color 150ms var(--ease-press);
 }
 
+/* Micro-animations Figma-Grade (Shake on error, Number ticker delta, Accordion fluide) */
+@keyframes cn-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  36% { transform: translateX(5px); }
+  54% { transform: translateX(-4px); }
+  72% { transform: translateX(3px); }
+  88% { transform: translateX(-1px); }
+}
+
+.cn-shake {
+  animation: cn-shake 380ms var(--ease-spring);
+}
+
+@keyframes cn-delta-pop {
+  0% { opacity: 0; transform: translateY(4px) scale(0.9); }
+  14% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-4px) scale(0.95); }
+}
+
+.cn-delta-pop {
+  animation: cn-delta-pop 2.1s var(--ease-spring) forwards;
+}
+
+.cn-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 220ms var(--ease-spring), opacity 180ms var(--ease-spring);
+}
+
+.cn-accordion[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.cn-accordion > div {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-shake,
+  .cn-delta-pop {
+    animation: none !important;
+  }
+  .cn-accordion {
+    transition: none !important;
+  }
+}
+
 /* Styles d'impression pour isoler le reçu thermique 80mm */
 @media print {
   body {

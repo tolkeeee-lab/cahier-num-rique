@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { formatPrice } from '@/lib/penUtils'
-import { MessageCircle, Phone, Banknote, AlertTriangle, Calendar, ChevronDown, ChevronUp, CheckCircle2, FileText } from 'lucide-react'
+import { MessageCircle, Phone, Banknote, AlertTriangle, Calendar, ChevronDown, CheckCircle2, FileText } from 'lucide-react'
 import { getTodayDateString } from '@/lib/dateUtils'
 
 export interface DebtHistoryEntry {
@@ -258,11 +258,10 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
             onClick={() => setExpanded((prev) => !prev)}
             className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 hover:text-stone-950 transition-colors cursor-pointer"
           >
-            {expanded ? (
-              <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.75} />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.75} />
-            )}
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : 'rotate-0'}`}
+              strokeWidth={1.75}
+            />
             <span>
               Historique{history.length > 0 ? ` (${history.length})` : ''}
             </span>
@@ -309,9 +308,10 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
         </div>
       </div>
 
-      {/* Historique dépliable des crédits & acomptes de ce client */}
-      {expanded && (
-        <div className="px-3.5 pb-3.5 pt-2.5 border-t border-stone-900/10 bg-[#faf5e8]/60 rounded-b-xl space-y-2">
+      {/* Historique dépliable des crédits & acomptes de ce client (Accordéon fluide) */}
+      <div className="cn-accordion" data-open={expanded ? 'true' : 'false'}>
+        <div>
+          <div className="px-3.5 pb-3.5 pt-2.5 border-t border-stone-900/10 bg-[#faf5e8]/60 rounded-b-xl space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-medium text-stone-500">
               Détail du compte
@@ -362,8 +362,9 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
               )
             })
           )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }

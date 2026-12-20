@@ -15,7 +15,7 @@ import {
   ChevronDown,
   MoreVertical
 } from 'lucide-react'
-import { formatPrice } from '@/lib/penUtils'
+import { AnimatedAmount } from '@/components/ui/AnimatedAmount'
 import { useFeatures } from '@/context/FeatureContext'
 import { getActivityLabels } from '@/lib/activityLabels'
 
@@ -407,7 +407,7 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
           <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
             tiroirCaisse < 0 ? 'text-rose-900' : 'text-emerald-950'
           }`}>
-            {formatPrice(tiroirCaisse)}
+            <AnimatedAmount value={tiroirCaisse} />
           </div>
         </div>
 
@@ -423,7 +423,7 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
             <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" /><span>{labels.creditsDehors}</span>
           </div>
           <div className="text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight text-rose-900 whitespace-nowrap mt-0.5">
-            {formatPrice(argentDehors)}
+            <AnimatedAmount value={argentDehors} invertDeltaTone />
           </div>
         </div>
 
@@ -442,7 +442,7 @@ export const JournalHeader: React.FC<JournalHeaderProps> = ({
             <div className={`text-xs sm:text-sm font-mono font-semibold tabular-nums tracking-tight whitespace-nowrap mt-0.5 ${
               nosDettes > 0 ? 'text-violet-950' : 'text-stone-900'
             }`}>
-              {formatPrice(nosDettes)}
+              <AnimatedAmount value={nosDettes} invertDeltaTone />
             </div>
           </div>
         )}

@@ -196,7 +196,20 @@ ${changeLines}${debt > 0 ? `💳 *Reste à payer (Dette) :* ${formatPrice(debt)}
             onClick={handleCopy}
             className="py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs font-mono active:scale-[0.97] flex-1 min-w-[110px]"
           >
-            {copied ? <Check className="w-4 h-4 text-emerald-700" strokeWidth={1.75} /> : <Copy className="w-4 h-4 text-amber-800" strokeWidth={1.75} />}
+            <span className="relative inline-flex w-4 h-4 items-center justify-center">
+              <Copy
+                className={`w-4 h-4 text-amber-800 absolute transition-all duration-200 ${
+                  copied ? 'opacity-0 scale-50 -rotate-45' : 'opacity-100 scale-100 rotate-0'
+                }`}
+                strokeWidth={1.75}
+              />
+              <Check
+                className={`w-4 h-4 text-emerald-700 absolute transition-all duration-200 ${
+                  copied ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 rotate-45'
+                }`}
+                strokeWidth={2.25}
+              />
+            </span>
             <span>{copied ? 'Copié !' : 'Copier texte'}</span>
           </button>
 

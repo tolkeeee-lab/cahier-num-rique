@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { AuthHeader } from './auth/AuthHeader'
 import { AuthLoginForm } from './auth/AuthLoginForm'
 import { AuthSignupForm } from './auth/AuthSignupForm'
@@ -23,10 +23,18 @@ export function AuthScreen({
   error = null,
 }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [shaking, setShaking] = useState(false)
+
+  useEffect(() => {
+    if (!error) return
+    setShaking(true)
+    const t = setTimeout(() => setShaking(false), 420)
+    return () => clearTimeout(t)
+  }, [error])
 
   return (
     <div className="min-h-screen bg-[#f5efe0] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-[#faf5e8] border border-[#e2d6be] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className={`w-full max-w-md bg-[#faf5e8] border border-[#e2d6be] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6 ${shaking ? 'cn-shake' : ''}`}>
         <AuthHeader />
 
         <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-stone-200 text-xs">
