@@ -315,11 +315,25 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
           // Une vente déjà marquée is_synced: true absente de Supabase a été supprimée/purgée sur le cloud :
           // ne jamais la ressusciter, pour que PC et téléphone affichent exactement les mêmes chiffres.
           const currentLocalSales = getOfflineSales(shopId)
+          // Double lecture de sécurité depuis localStorage pour ne jamais perdre une vente hors-ligne pendant l'hydratation
+          let lsSales: OfflineSale[] = []
+          if (typeof window !== 'undefined') {
+            try {
+              const rawLs = window.localStorage.getItem(`cahier_offline_sales_${shopId}`)
+              if (rawLs) {
+                const parsedLs = JSON.parse(rawLs)
+                if (Array.isArray(parsedLs)) lsSales = parsedLs
+              }
+            } catch {}
+          }
 
-          const offlineNotYetInCloud = currentLocalSales.filter(s => {
-            if (!s.id) return false
-            return s.is_synced === false
-          })
+          const localPendingMap = new Map<string, OfflineSale>()
+          for (const s of [...lsSales, ...currentLocalSales]) {
+            if (s.id && s.is_synced === false) {
+              localPendingMap.set(s.id, s)
+            }
+          }
+          const offlineNotYetInCloud = Array.from(localPendingMap.values())
 
           const rawCombined = [...mappedSales, ...offlineNotYetInCloud]
           const seenIds = new Set<string>()
@@ -497,8 +511,10 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
             is_synced: true,
           }
 
-          // Persistance locale immédiate sur l'appareil receveur pour immunité contre tout écrasement local
+          // Persistance locale immédiate sur l'appareil receveur — sans jamais écraser is_synced: false d'une vente hors-ligne locale
           try {
+            const existingLocal = getOfflineSales(shopId).find(s => s.id === newSale.id)
+            const preserveUnsynced = existingLocal?.is_synced === false && incomingData?.is_synced !== true
             saveOfflineSale(shopId, {
               id: newSale.id,
               shop_id: newSale.shop_id || shopId,
@@ -515,7 +531,7 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
               notes: newSale.notes,
               category: newSale.category,
               created_at: newSale.created_at || new Date().toISOString(),
-              is_synced: true,
+              is_synced: preserveUnsynced ? false : (incomingData?.is_synced ?? true),
             })
           } catch {}
 

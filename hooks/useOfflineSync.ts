@@ -85,16 +85,20 @@ export function useOfflineSync({
     let accessToken: string | null = null
     if (isSupabaseClientConfigured()) {
       const { data: sessionData } = await supabaseClient.auth.getSession()
-      accessToken = sessionData.session?.access_token ?? null
+      const currentSession = sessionData.session
+      const expiresAtMs = (currentSession?.expires_at || 0) * 1000
+      const isExpiringSoon = !currentSession?.access_token || (expiresAtMs > 0 && expiresAtMs - Date.now() < 60_000)
 
-      if (!accessToken) {
+      if (isExpiringSoon) {
         const { data: refreshed } = await supabaseClient.auth.refreshSession()
-        accessToken = refreshed.session?.access_token ?? null
+        accessToken = refreshed.session?.access_token ?? currentSession?.access_token ?? null
+      } else {
+        accessToken = currentSession.access_token
       }
 
-      // Si le refresh immédiat a échoué (ex: reconnexion réseau récente), retenter une fois après 600ms
+      // Si le refresh immédiat a échoué (ex: reconnexion réseau récente), retenter une fois après 800ms
       if (!accessToken) {
-        await new Promise(r => setTimeout(r, 600))
+        await new Promise(r => setTimeout(r, 800))
         const { data: retrySession } = await supabaseClient.auth.getSession()
         accessToken = retrySession.session?.access_token ?? null
       }
@@ -314,6 +318,17 @@ export function useOfflineSync({
           throw new Error(err?.error || `HTTP ${response.status}`)
         }
 
+        const resJson = await response.json().catch(() => null)
+        if (!resJson || resJson.success !== true) {
+          const directOk = await persistDirectlyToSupabase()
+          if (directOk) {
+            markAsSynced(shopId, sale.id)
+            successCount++
+            continue
+          }
+          throw new Error(resJson?.error || 'Réponse serveur invalide lors de la synchro')
+        }
+
         markAsSynced(shopId, sale.id)
         successCount++
       } catch (err) {
@@ -419,11 +434,11 @@ export function useOfflineSync({
     syncFnRef.current = syncOfflineData
   }, [syncOfflineData])
 
-  // Déclencher automatiquement quand on revient en ligne
+  // Déclencher automatiquement quand on revient en ligne (inclut aussi les erreurs transitoires précédentes)
   useEffect(() => {
     if (isOnline && shopId) {
-      // Délai court (500ms) protégé contre les annulations par re-render
-      const timer = setTimeout(() => syncFnRef.current(false), 500)
+      // Délai court (800ms) pour laisser le réseau mobile/DNS se stabiliser après reconnexion
+      const timer = setTimeout(() => syncFnRef.current(true), 800)
       return () => clearTimeout(timer)
     }
   }, [isOnline, shopId])

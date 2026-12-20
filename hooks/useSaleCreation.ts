@@ -145,11 +145,12 @@ export function useSaleCreation({
     // 1. Sauvegarde locale immédiate (0 ms) — fluidité absolue
     saveOfflineSale(shopId, sale)
 
-    // 2. Diffusion instantanée WebSocket (< 50ms) vers le PC et les autres téléphones
-    broadcastInstantSync(shopId, 'sales', sale, extraShopIds)
-
-    // 3. Persistance Cloud garantie en tâche de fond (Dual-Path : API Serveur + Secours Supabase)
+    // 2. Persistance Cloud garantie en tâche de fond (Dual-Path : API Serveur + Secours Supabase)
+    // Note : ne jamais diffuser broadcastInstantSync avant d'être en ligne, sinon un écho local
+    // pourrait marquer is_synced: true sur une vente hors-ligne non envoyée au cloud.
     if (typeof navigator !== 'undefined' && navigator.onLine) {
+      // Diffusion instantanée WebSocket (< 50ms) uniquement en ligne
+      broadcastInstantSync(shopId, 'sales', { ...sale, is_synced: false }, extraShopIds)
       void (async () => {
         try {
           let accessToken: string | null = null

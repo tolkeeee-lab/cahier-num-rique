@@ -314,7 +314,23 @@ export async function hydrateOfflineStorage(shopId: string): Promise<void> {
       idbGetCashClosings(shopId),
     ])
 
-    if (sales) _salesCache.set(shopId, sales)
+    if (sales && sales.length > 0) {
+      const existingMem = _salesCache.get(shopId) || []
+      const existingLs = readJson<OfflineSale[]>(salesKey(shopId), [])
+      const mergedMap = new Map<string, OfflineSale>()
+      for (const s of sales) {
+        if (s.id) mergedMap.set(s.id, s)
+      }
+      // Ne jamais écraser une vente locale en attente de synchro (is_synced === false) présente en mémoire ou localStorage
+      for (const s of [...existingLs, ...existingMem]) {
+        if (!s.id) continue
+        const prev = mergedMap.get(s.id)
+        if (!prev || s.is_synced === false) {
+          mergedMap.set(s.id, s)
+        }
+      }
+      _salesCache.set(shopId, Array.from(mergedMap.values()))
+    }
     if (prods) _productsCache.set(shopId, prods.map(p => sanitizeProductData(p as any)))
     if (clients) _clientsCache.set(shopId, clients.map(c => ({ client_name: c.client_name, amount: c.amount, amount_owed: c.amount_owed })))
     if (supps) _suppliersCache.set(shopId, supps.map(s => ({ client_name: s.client_name, amount: s.amount, amount_owed: s.amount_owed })))
