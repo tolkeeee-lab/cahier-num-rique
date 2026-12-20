@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { getTodayDateString } from '@/lib/dateUtils'
 import {
   getOfflineSales,
+  getOfflineProducts,
   saveOfflineSale,
   replaceOfflineSales,
   OfflineSale,
@@ -760,11 +761,16 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
 
   const addArticleToSale = useCallback(async (saleId: string, text: string, penColor?: string) => {
     const activePen = penColor || 'blue'
-    const parsed = parseTextLocally(text, activePen)
+    const catalog = getOfflineProducts(shopId) || []
+    const parsed = parseTextLocally(text, activePen, catalog)
 
     if (!parsed || !parsed.articles || parsed.articles.length === 0) {
-      throw new Error("Saisie d'article non reconnue")
+      throw new Error("Saisie d'article non reconnue. Précisez le prix (ex: 1 Huile Dinor à 1500).")
     }
+
+    const resolvedText = parsed.articles
+      .map((a) => `${a.quantite} ${a.nom} à ${a.prix_unitaire}`)
+      .join(', ')
 
     const offlineSales = getOfflineSales(shopId)
     const idx = offlineSales.findIndex(s => s.id === saleId)
@@ -780,7 +786,7 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
       sale.paid = newPaid
       sale.debt = newDebt
       sale.status = newDebt > 0 && sale.type === 'sale_credit' ? 'debt' : 'paid'
-      sale.notes = sale.notes ? `${sale.notes}, ${text}` : text
+      sale.notes = sale.notes ? `${sale.notes}, ${resolvedText}` : resolvedText
       sale.articles = [
         ...(sale.articles || []),
         ...parsed.articles.map(a => ({
@@ -809,7 +815,7 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
           body: JSON.stringify({
             id: saleId,
             action: 'add_article',
-            text,
+            text: resolvedText,
             penColor: activePen,
           }),
         })
