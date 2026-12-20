@@ -400,15 +400,31 @@ export function resolveTransactionPricesFromCatalog(
     let explicitPrice: number | null = null
     let explicitIsLotTotal = false
 
-    const pourTotalMatch = part.match(/\s+(?:pour|lot)\s+(\d+)(?:\s*(?:f|fcfa|cfa))?$/i)
-    const priceSepMatch = !pourTotalMatch ? part.match(/\s*(?:à|a|@)\s*(\d+)(?:\s*(?:f|fcfa|cfa))?$/i) : null
+    const pourTotalMatch = part.match(
+      isLastPart
+        ? /\s+(?:pour|lot)\s+(\d+)(?:\s*(?:f|fcfa|cfa))?(?:\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'-]*(?:\s+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'-]*)?))?$/i
+        : /\s+(?:pour|lot)\s+(\d+)(?:\s*(?:f|fcfa|cfa))?$/i
+    )
+    const priceSepMatch = !pourTotalMatch
+      ? part.match(
+          isLastPart
+            ? /\s*(?:à|a|@)\s*(\d+)(?:\s*(?:f|fcfa|cfa))?(?:\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'-]*(?:\s+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'-]*)?))?$/i
+            : /\s*(?:à|a|@)\s*(\d+)(?:\s*(?:f|fcfa|cfa))?$/i
+        )
+      : null
 
     if (pourTotalMatch) {
       explicitPrice = parseInt(pourTotalMatch[1], 10)
       explicitIsLotTotal = true
+      if (isLastPart && pourTotalMatch[2] && !trailingClient) {
+        trailingClient = pourTotalMatch[2].trim()
+      }
       productName = part.substring(0, pourTotalMatch.index).trim()
     } else if (priceSepMatch) {
       explicitPrice = parseInt(priceSepMatch[1], 10)
+      if (isLastPart && priceSepMatch[2] && !trailingClient) {
+        trailingClient = priceSepMatch[2].trim()
+      }
       productName = part.substring(0, priceSepMatch.index).trim()
     } else {
       const implicitPriceMatch = part.match(/^(\d+)\s+(.+?)\s+(\d+)$/)
