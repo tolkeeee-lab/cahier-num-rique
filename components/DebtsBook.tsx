@@ -578,6 +578,7 @@ export function DebtsBook({
               <DebtItemCard
                 key={key}
                 debt={debt}
+                shopId={shopId}
                 shopName={shopName}
                 history={historyByKey.get(key) || []}
                 onOpenRepaymentModal={(d) => setActiveRepayDebt(d)}

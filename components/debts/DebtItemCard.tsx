@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { formatPrice } from '@/lib/penUtils'
-import { MessageCircle, Phone, Banknote, AlertTriangle, Calendar, ChevronDown, CheckCircle2, FileText } from 'lucide-react'
+import { MessageCircle, Phone, Banknote, AlertTriangle, Calendar, ChevronDown, CheckCircle2, FileText, Check, X } from 'lucide-react'
 import { getTodayDateString } from '@/lib/dateUtils'
 
 export interface DebtHistoryEntry {
@@ -29,22 +29,62 @@ interface Debt {
 
 interface DebtItemCardProps {
   debt: Debt
+  shopId?: string
   shopName?: string
   history?: DebtHistoryEntry[]
   onOpenRepaymentModal?: (debt: Debt) => void
+}
+
+function normalizeWhatsAppPhone(input?: string): string {
+  if (!input) return ''
+  const raw = input.replace(/[^\d+]/g, '')
+  if (!raw) return ''
+  if (raw.startsWith('+')) return raw.slice(1)
+  if (raw.startsWith('00') && raw.length >= 10) return raw.slice(2)
+  // Bénin 10 chiffres (format officiel 01XXXXXXXX -> 22901XXXXXXXX)
+  if (raw.length === 10 && raw.startsWith('01')) return `229${raw}`
+  // Format 8 chiffres Bénin
+  if (raw.length === 8) return `229${raw}`
+  // Côte d'Ivoire 10 chiffres (05 / 07)
+  if (raw.length === 10 && raw.startsWith('0')) return `225${raw}`
+  return raw
 }
 
 function extractPhoneNumber(str?: string): string {
   if (!str) return ''
   const match = str.match(/(?:\+?\d{1,4}[\s-]?)?(?:0\d{9}|\d{8,12})/)
   if (match) {
-    const raw = match[0].replace(/[^\d+]/g, '')
-    if (raw.length === 10 && raw.startsWith('0')) {
-      return `225${raw.slice(1)}`
-    }
-    return raw.replace(/^\+/, '')
+    return normalizeWhatsAppPhone(match[0])
   }
   return ''
+}
+
+function loadSavedClientPhone(shopId: string | undefined, clientName: string): string {
+  if (typeof window === 'undefined' || !clientName) return ''
+  try {
+    const raw = localStorage.getItem(`cahier_client_phones_${shopId || 'default'}`)
+    if (!raw) return ''
+    const map = JSON.parse(raw)
+    return map[clientName.trim().toLowerCase()] || ''
+  } catch {
+    return ''
+  }
+}
+
+function persistClientPhone(shopId: string | undefined, clientName: string, phone: string): void {
+  if (typeof window === 'undefined' || !clientName) return
+  try {
+    const key = `cahier_client_phones_${shopId || 'default'}`
+    const raw = localStorage.getItem(key)
+    const map = raw ? JSON.parse(raw) : {}
+    const cleanKey = clientName.trim().toLowerCase()
+    if (phone.trim()) {
+      map[cleanKey] = phone.trim()
+    } else {
+      delete map[cleanKey]
+    }
+    localStorage.setItem(key, JSON.stringify(map))
+  } catch {}
 }
 
 function getInitials(name?: string): string {
@@ -56,11 +96,30 @@ function getInitials(name?: string): string {
 
 export const DebtItemCard: React.FC<DebtItemCardProps> = ({
   debt,
+  shopId,
   shopName,
   history = [],
   onOpenRepaymentModal,
 }) => {
   const [expanded, setExpanded] = useState(false)
+  const [savedPhoneRaw, setSavedPhoneRaw] = useState('')
+  const [editingPhone, setEditingPhone] = useState(false)
+  const [phoneDraft, setPhoneDraft] = useState('')
+
+  useEffect(() => {
+    const stored = loadSavedClientPhone(shopId, debt.client_name)
+    setSavedPhoneRaw(stored)
+    setPhoneDraft(stored)
+  }, [shopId, debt.client_name])
+
+  const handleSavePhone = (e: React.FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const clean = phoneDraft.trim()
+    persistClientPhone(shopId, debt.client_name, clean)
+    setSavedPhoneRaw(clean)
+    setEditingPhone(false)
+  }
   const isSettled = debt.status === 'settled' || debt.amount_owed <= 0
   const isSupplier = debt.debt_type === 'supplier'
 
@@ -91,7 +150,10 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
   const paidAmount = Number(debt.paid_amount || 0)
   const totalContracted = Number(debt.amount_owed || 0) + paidAmount
   const paidPercent = totalContracted > 0 ? Math.min(100, Math.round((paidAmount / totalContracted) * 100)) : 0
-  const targetPhone = extractPhoneNumber(debt.notes) || extractPhoneNumber(debt.client_name)
+  const targetPhone =
+    normalizeWhatsAppPhone(savedPhoneRaw) ||
+    extractPhoneNumber(debt.notes) ||
+    extractPhoneNumber(debt.client_name)
 
   const handleSendWhatsAppReminder = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -269,8 +331,58 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
 
           {/* Actions rapides */}
           {!isSettled && (
-            <div className="flex items-center gap-1.5">
-              {targetPhone && (
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              {!editingPhone ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setPhoneDraft(savedPhoneRaw || targetPhone)
+                    setEditingPhone(true)
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors active:scale-[0.97] cursor-pointer ${
+                    targetPhone
+                      ? 'bg-white hover:bg-stone-100 text-stone-700 border-stone-200 font-mono tabular-nums'
+                      : 'bg-[#faf5e8] hover:bg-amber-100/70 text-stone-600 border-stone-900/15'
+                  }`}
+                  title={targetPhone ? `Modifier le numéro (+${targetPhone})` : 'Ajouter le numéro WhatsApp / téléphone du client'}
+                >
+                  <Phone className="w-3 h-3" strokeWidth={1.75} />
+                  <span>{savedPhoneRaw ? savedPhoneRaw : targetPhone ? `+${targetPhone}` : '+ Tél.'}</span>
+                </button>
+              ) : (
+                <form
+                  onSubmit={handleSavePhone}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 bg-white border border-emerald-600 rounded-lg px-1.5 py-0.5"
+                >
+                  <input
+                    type="tel"
+                    value={phoneDraft}
+                    onChange={(e) => setPhoneDraft(e.target.value)}
+                    placeholder="01 97 00 11 22"
+                    autoFocus
+                    className="w-28 text-[11px] font-mono text-stone-900 placeholder-stone-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="p-1 rounded bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
+                    title="Enregistrer le numéro"
+                  >
+                    <Check className="w-3 h-3" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPhone(false)}
+                    className="p-1 rounded text-stone-500 hover:bg-stone-100 cursor-pointer"
+                    title="Annuler"
+                  >
+                    <X className="w-3 h-3" strokeWidth={2} />
+                  </button>
+                </form>
+              )}
+
+              {targetPhone && !editingPhone && (
                 <a
                   href={`tel:+${targetPhone}`}
                   onClick={(e) => e.stopPropagation()}
