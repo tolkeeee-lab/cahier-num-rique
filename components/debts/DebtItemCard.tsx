@@ -161,7 +161,9 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
     const dueLine = effectiveDueDate
       ? `\nÉchéance convenue : ${new Date(effectiveDueDate).toLocaleDateString('fr-FR')}.`
       : ''
-    const message = `Bonjour ${debt.client_name},\n\nNous vous rappelons amicalement qu'il reste un solde impayé de *${formatPrice(debt.amount_owed)}* sur votre compte chez ${storeLabel}.${dueLine}\n\nMerci de bien vouloir passer à la boutique pour régulariser votre situation.\nExcellente journée !`
+    const message = isSupplier
+      ? `Bonjour ${debt.client_name},\n\nJe vous contacte depuis ${storeLabel} concernant notre compte fournisseur (solde restant : *${formatPrice(debt.amount_owed)}*).${dueLine}\n\nMerci et excellente journée !`
+      : `Bonjour ${debt.client_name},\n\nNous vous rappelons amicalement qu'il reste un solde impayé de *${formatPrice(debt.amount_owed)}* sur votre compte chez ${storeLabel}.${dueLine}\n\nMerci de bien vouloir passer à la boutique pour régulariser votre situation.\nExcellente journée !`
 
     const url = targetPhone
       ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}`
@@ -393,17 +395,15 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                 </a>
               )}
 
-              {!isSupplier && (
-                <button
-                  type="button"
-                  onClick={handleSendWhatsAppReminder}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-900/15 text-xs font-medium transition-colors active:scale-[0.97] cursor-pointer"
-                  title="Relancer par WhatsApp (1-Clic)"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>Relancer</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleSendWhatsAppReminder}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-900/15 text-xs font-medium transition-colors active:scale-[0.97] cursor-pointer"
+                title={isSupplier ? 'Contacter le fournisseur sur WhatsApp' : 'Relancer par WhatsApp (1-Clic)'}
+              >
+                <MessageCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>{isSupplier ? 'Contacter' : 'Relancer'}</span>
+              </button>
 
               {onOpenRepaymentModal && (
                 <button
