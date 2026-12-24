@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { CheckCircle2, ShieldCheck, Clock, Store, User, AlertTriangle, Loader2, Printer } from 'lucide-react'
+import { CheckCircle2, ShieldCheck, Clock, Store, User, AlertTriangle, Loader2, Printer, ImageDown } from 'lucide-react'
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
+import { shareOrDownloadReceiptPng } from '@/lib/receiptImageGenerator'
 
 interface PublicReceipt {
   token: string
@@ -249,15 +250,47 @@ export default function PublicReceiptPage() {
                 </div>
               )}
 
-              {/* Bouton Imprimer / PDF */}
-              <div className="pt-1 print:hidden">
+              {/* Boutons Image PNG & Imprimer / PDF */}
+              <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={() =>
+                    shareOrDownloadReceiptPng(
+                      {
+                        title: isSupplier ? 'REÇU DE PAIEMENT FOURNISSEUR' : 'REÇU DE RÈGLEMENT CLIENT',
+                        shopName: receipt.shop_name,
+                        dateStr: formatDateTime(receipt.created_at),
+                        counterpartyLabel: isSupplier ? 'Fournisseur' : 'Client',
+                        counterpartyName: receipt.counterparty_name,
+                        items: [
+                          {
+                            label: receipt.notes || (isSupplier ? 'Règlement compte fournisseur' : 'Règlement compte client'),
+                            amount: Number(receipt.amount_paid) || 0,
+                          },
+                        ],
+                        total: Number(receipt.amount_paid) || 0,
+                        paid: Number(receipt.amount_paid) || 0,
+                        debt: Number(receipt.remaining_debt) || 0,
+                        confirmedBy: receipt.confirmed_at
+                          ? `Confirmé par ${receipt.confirmed_by_name || receipt.counterparty_name} le ${formatDateTime(receipt.confirmed_at)}`
+                          : undefined,
+                        reference: receipt.token.slice(0, 8).toUpperCase(),
+                      },
+                      `recu-${receipt.counterparty_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
+                    )
+                  }
+                  className="w-full py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors"
+                >
+                  <ImageDown className="w-4 h-4 text-[#064e3b]" strokeWidth={1.75} />
+                  <span>Image Reçu (PNG)</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-amber-50 text-stone-800 border border-amber-300 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-colors"
+                  className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-amber-50 text-stone-800 border border-amber-300 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors"
                 >
                   <Printer className="w-4 h-4 text-[#064e3b]" strokeWidth={1.75} />
-                  <span>Imprimer / Enregistrer en PDF</span>
+                  <span>Imprimer / PDF</span>
                 </button>
               </div>
             </>
