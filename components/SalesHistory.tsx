@@ -91,15 +91,24 @@ export function SalesHistory({
 }: SalesHistoryProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [dateFilter, setDateFilter] = useState('all')
+  const [pickedDate, setPickedDate] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [visibleDaysCount, setVisibleDaysCount] = useState(7)
+  const [visibleDaysCount, setVisibleDaysCount] = useState(30)
 
   const [activeDetailSale, setActiveDetailSale] = useState<Sale | null>(null)
   const [activeReceiptSale, setActiveReceiptSale] = useState<Sale | null>(null)
   const [activeShareSale, setActiveShareSale] = useState<Sale | null>(null)
   const [activeRepaymentSale, setActiveRepaymentSale] = useState<Sale | null>(null)
   const [editingSale, setEditingSale] = useState<Sale | null>(null)
+  const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({})
   const [expandedBilans, setExpandedBilans] = useState<Record<string, boolean>>({})
+
+  const toggleDay = (dateKey: string, currentlyOpen: boolean) => {
+    setExpandedDays(prev => ({
+      ...prev,
+      [dateKey]: !currentlyOpen,
+    }))
+  }
 
   const toggleBilan = (dateKey: string) => {
     setExpandedBilans(prev => ({
@@ -191,7 +200,9 @@ export function SalesHistory({
 
       if (statusFilter !== 'all' && s.status !== statusFilter) return false
 
-      if (dateFilter === 'today') {
+      if (pickedDate) {
+        if (s.date !== pickedDate) return false
+      } else if (dateFilter === 'today') {
         const today = getTodayDateString()
         if (s.date !== today) return false
       } else if (dateFilter === 'yesterday') {
@@ -213,7 +224,7 @@ export function SalesHistory({
 
       return true
     })
-  }, [sales, searchQuery, statusFilter, dateFilter])
+  }, [sales, searchQuery, statusFilter, dateFilter, pickedDate])
 
   // Regroupement par date pour affichage chronologique avec sous-totaux CA
   const salesByDate = useMemo(() => {
@@ -314,20 +325,49 @@ export function SalesHistory({
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         dateFilter={dateFilter}
-        onDateFilterChange={setDateFilter}
+        onDateFilterChange={(val) => {
+          setPickedDate('')
+          setDateFilter(val)
+        }}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
         onExportCSV={() => exportSalesToCSV(filteredSales, `Ventes_${shopId}`)}
         onExportPDF={() => exportSalesToPDF(filteredSales, `Rapport_Ventes_${shopId}`)}
       />
 
+      {/* Sélecteur rapide de date précise */}
+      <div className="flex items-center justify-between gap-2 flex-wrap px-1 text-xs">
+        <div className="flex items-center gap-2">
+          <Calendar className="w-3.5 h-3.5 text-amber-800" strokeWidth={1.75} />
+          <span className="font-semibold text-stone-700">Ouvrir une date :</span>
+          <input
+            type="date"
+            value={pickedDate}
+            onChange={(e) => setPickedDate(e.target.value)}
+            className="px-2.5 py-1 bg-white border border-amber-300 rounded-lg text-xs font-mono font-semibold text-stone-900 focus:outline-none focus:border-amber-500 cursor-pointer"
+          />
+          {pickedDate && (
+            <button
+              type="button"
+              onClick={() => setPickedDate('')}
+              className="px-2 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold text-[11px] cursor-pointer"
+            >
+              Tout voir
+            </button>
+          )}
+        </div>
+        <span className="text-[11px] font-mono text-stone-500">
+          {salesByDate.length} jour{salesByDate.length > 1 ? 's' : ''} — cliquez un jour pour ouvrir
+        </span>
+      </div>
+
       {filteredSales.length === 0 ? (
         <div className="p-12 text-center text-stone-500 bg-[#faf5e8] rounded-2xl border border-[#e2d6be] text-xs">
           Aucune vente ne correspond à vos critères de recherche.
         </div>
       ) : (
-        <div className="space-y-6">
-          {salesByDate.slice(0, visibleDaysCount).map(([dateKey, dateSales]) => {
+        <div className="space-y-3">
+          {salesByDate.slice(0, visibleDaysCount).map(([dateKey, dateSales], dayIndex) => {
             const validDateSales = dateSales.filter(s => s.status !== 'crossed_out')
 
             const isCashAdjustmentOut = (s: Sale) =>
@@ -391,51 +431,77 @@ export function SalesHistory({
               .filter(s => s.pen_color === 'purple' || s.type === 'purchase_credit')
               .reduce((sum, s) => sum + Number(s.debt || s.total || 0), 0)
 
+            const isDayOpen =
+              expandedDays[dateKey] !== undefined
+                ? expandedDays[dateKey]
+                : (dayIndex === 0 || Boolean(searchQuery.trim()) || Boolean(pickedDate))
             const isExpanded = !!expandedBilans[dateKey]
 
             return (
-              <div key={dateKey} className="space-y-2.5">
+              <div key={dateKey} className="space-y-2">
                 <button
                   type="button"
-                  onClick={() => toggleBilan(dateKey)}
-                  className="w-full text-left flex items-center justify-between gap-2 py-2.5 px-4 bg-[#faf5e8] hover:bg-[#f5efe0] border border-[#e2d6be] rounded-xl text-xs transition-colors active:scale-[0.99] cursor-pointer group select-none"
-                  title="Cliquer pour ouvrir ou fermer le bilan financier détaillé de cette journée"
+                  onClick={() => toggleDay(dateKey, isDayOpen)}
+                  className={`w-full text-left flex items-center justify-between gap-2 py-3 px-3.5 sm:px-4 rounded-xl text-xs transition-colors active:scale-[0.99] cursor-pointer group select-none border ${
+                    isDayOpen
+                      ? 'bg-[#064e3b] text-white border-[#064e3b] shadow-sm'
+                      : 'bg-[#faf5e8] hover:bg-[#f5efe0] text-stone-900 border-[#e2d6be]'
+                  }`}
+                  title="Cliquer pour ouvrir ou fermer les opérations de cette journée"
                 >
-                  <div className="flex items-center gap-2 font-semibold text-sm text-stone-900">
-                    <Calendar className="w-4 h-4 text-stone-500 flex-shrink-0" strokeWidth={1.5} />
-                    <span>{formatLongDateFr(dateKey)}</span>
+                  <div className="flex items-center gap-2 font-semibold text-xs sm:text-sm min-w-0">
+                    <Calendar className={`w-4 h-4 flex-shrink-0 ${isDayOpen ? 'text-[#f59e0b]' : 'text-stone-500'}`} strokeWidth={1.75} />
+                    <span className="truncate">{formatLongDateFr(dateKey)}</span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs flex-wrap justify-end">
-                    <span className="px-2.5 py-0.5 rounded-md font-semibold text-xs bg-blue-50 text-blue-900 border border-blue-200 font-mono tabular-nums">
+                  <div className="flex items-center gap-1.5 sm:gap-2 text-xs flex-wrap justify-end flex-shrink-0">
+                    <span className={`px-2 py-0.5 rounded-md font-semibold text-[11px] sm:text-xs font-mono tabular-nums border ${
+                      isDayOpen
+                        ? 'bg-white/15 text-[#fbbf24] border-white/20'
+                        : 'bg-blue-50 text-blue-900 border-blue-200'
+                    }`}>
                       CA : +{formatPrice(salesTotal)}
                     </span>
 
-                    {expensesExceedCA ? (
-                      <span className="px-2.5 py-0.5 rounded-md font-semibold text-xs bg-rose-50 text-rose-700 border border-rose-200 font-mono tabular-nums flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 text-rose-600" strokeWidth={1.5} />
-                        <span>Dépenses &gt; CA ({dayNet >= 0 ? `+${formatPrice(dayNet)}` : `-${formatPrice(Math.abs(dayNet))}`})</span>
-                      </span>
-                    ) : dayNet > 0 ? (
-                      <span className="px-2.5 py-0.5 rounded-md font-semibold text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono tabular-nums hidden sm:inline-flex">
+                    {!isDayOpen && dayNet > 0 && !expensesExceedCA && (
+                      <span className="px-2 py-0.5 rounded-md font-semibold text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono tabular-nums hidden sm:inline-flex">
                         Net : +{formatPrice(dayNet)}
                       </span>
-                    ) : null}
+                    )}
 
-                    <span className="px-2 py-0.5 rounded-md font-medium bg-stone-100 text-stone-600 text-[11px] font-mono tabular-nums">
-                      {validDateSales.length} écriture{validDateSales.length > 1 ? 's' : ''}
+                    <span className={`px-2 py-0.5 rounded-md font-medium text-[11px] font-mono tabular-nums ${
+                      isDayOpen ? 'bg-white/10 text-emerald-100' : 'bg-stone-100 text-stone-600'
+                    }`}>
+                      {validDateSales.length} op.
                     </span>
 
-                    <span className="px-2 py-0.5 rounded-md bg-white text-stone-700 group-hover:bg-stone-50 border border-stone-200 transition-colors flex items-center gap-1 text-[11px] font-medium">
-                      <span>Bilan</span>
-                      {isExpanded ? (
-                        <ChevronUp className="w-3.5 h-3.5 text-stone-500" strokeWidth={1.5} />
+                    <span className={`px-2 py-0.5 rounded-md border flex items-center gap-1 text-[11px] font-semibold ${
+                      isDayOpen
+                        ? 'bg-[#f59e0b] text-stone-950 border-[#f59e0b]'
+                        : 'bg-white text-stone-700 border-stone-200'
+                    }`}>
+                      <span>{isDayOpen ? 'Fermer' : 'Ouvrir'}</span>
+                      {isDayOpen ? (
+                        <ChevronUp className="w-3.5 h-3.5" strokeWidth={2} />
                       ) : (
-                        <ChevronDown className="w-3.5 h-3.5 text-stone-500" strokeWidth={1.5} />
+                        <ChevronDown className="w-3.5 h-3.5" strokeWidth={2} />
                       )}
                     </span>
                   </div>
                 </button>
+
+                {isDayOpen && (
+                  <div className="space-y-2.5 pl-0.5 sm:pl-1">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => toggleBilan(dateKey)}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-950 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+                      >
+                        <Calculator className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.75} />
+                        <span>{isExpanded ? 'Masquer le bilan du jour' : 'Voir le bilan du jour'}</span>
+                      </button>
+                    </div>
 
                 {isExpanded && (
                   <div className="p-4 bg-white border border-[#e2d6be] rounded-xl text-xs space-y-3">
@@ -573,6 +639,8 @@ export function SalesHistory({
                     )
                   })}
                 </div>
+                  </div>
+                )}
               </div>
             )
           })}
