@@ -588,6 +588,85 @@ export default function JournalPage() {
       setShowStockWizard(true)
     },
     onShowPriceChangeDialog: (data) => setPriceChangeData(data),
+    onKitchenPrep: async ({ product, quantity, unitLabel }) => {
+      const prevQty = Number(product.current_stock ?? product.initial_stock ?? 0)
+      const nextQty = Math.max(0, prevQty - quantity)
+      const updatedProd = {
+        ...product,
+        current_stock: nextQty,
+        initial_stock: nextQty,
+        is_synced: false,
+      }
+      saveOfflineProduct(shopManager.shopId, updatedProd)
+
+      fetch('/api/stock/adjust', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-shop-id': shopManager.shopId },
+        body: JSON.stringify({
+          productId: product.id,
+          quantity,
+          type: 'out',
+          reason: 'kitchen_prep',
+          notes: `Sortie cuisine : ${quantity} ${unitLabel} ${product.name}`,
+        }),
+      }).catch(() => {})
+
+      const now = new Date()
+      const dateStr = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Porto-Novo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+      const timeStr = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Porto-Novo', hour: '2-digit', minute: '2-digit' }).format(now)
+      const saleId = generateOfflineId()
+      const pluralUnit = quantity > 1 && !unitLabel.endsWith('s') && unitLabel !== 'kg' ? `${unitLabel}s` : unitLabel
+      const notesText = `${quantity} ${pluralUnit} ${product.name} préparé (Reste : ${nextQty})`
+
+      const prepSale: OfflineSale = {
+        id: saleId,
+        shop_id: shopManager.shopId,
+        date: dateStr,
+        time: timeStr,
+        client: 'Cuisine',
+        articles: [{ name: product.name, quantity, unit_price: 0 }],
+        total: 0,
+        paid: 0,
+        debt: 0,
+        status: 'paid',
+        type: 'kitchen_prep',
+        pen_color: 'green',
+        notes: notesText,
+        category: 'Sortie Cuisine',
+        created_at: now.toISOString(),
+        is_synced: false,
+      }
+      saveOfflineSale(shopManager.shopId, prepSale)
+      journalData.reloadData()
+
+      fetch('/api/sales', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-shop-id': shopManager.shopId },
+        body: JSON.stringify({
+          id: saleId,
+          shop_id: shopManager.shopId,
+          text: notesText,
+          penColor: 'green',
+          date: dateStr,
+          time: timeStr,
+          category: 'Sortie Cuisine',
+          overrideData: {
+            total_amount: 0,
+            paid_amount: 0,
+            debt_amount: 0,
+            client_name: 'Cuisine',
+            notes: notesText,
+            status: 'paid',
+            type: 'kitchen_prep',
+            articles: prepSale.articles,
+          },
+        }),
+      })
+        .then((res) => {
+          if (res.ok) markAsSynced(shopManager.shopId, saleId)
+        })
+        .catch(() => {})
+    },
     onWarning: (msg) => saleCreation.setPostItWarning(msg),
   })
 

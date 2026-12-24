@@ -78,6 +78,7 @@ function getPenInkClass(penId: string) {
 
 function getBadgeClass(penId: string, type?: string, notes?: string) {
   if (type === 'client_request') return 'bg-amber-100/95 text-amber-950 border-amber-300 shadow-2xs font-semibold'
+  if (type === 'kitchen_prep') return 'bg-amber-100/95 text-amber-950 border-amber-300'
   if (type === 'cash_adjustment') {
     const isOut = (notes || '').toLowerCase().includes('retrait') || penId === 'red'
     return isOut
@@ -95,6 +96,7 @@ function getBadgeClass(penId: string, type?: string, notes?: string) {
 
 function getPenLabel(penId: string, type?: string, notes?: string) {
   if (type === 'client_request') return 'DEMANDE'
+  if (type === 'kitchen_prep') return 'SORTIE CUISINE'
   if (type === 'cash_adjustment') {
     const isOut = (notes || '').toLowerCase().includes('retrait') || penId === 'red'
     return isOut ? 'RETRAIT CAISSE' : 'APPORT CAISSE'

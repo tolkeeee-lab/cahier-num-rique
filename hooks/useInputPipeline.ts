@@ -30,7 +30,15 @@ export interface PipelineCallbacks {
   onShowStockConfirmation: (data: StockConfirmationData) => void
   onShowStockWizard: (data: WizardPrefill) => void
   onShowPriceChangeDialog: (data: PriceChangeData) => void
+  onKitchenPrep?: (data: KitchenPrepData) => Promise<void>
   onWarning: (msg: string) => void
+}
+
+export interface KitchenPrepData {
+  product: any
+  quantity: number
+  unitLabel: string
+  rawText: string
 }
 
 export interface StockConfirmationData {
@@ -529,6 +537,7 @@ export function useInputPipeline(callbacks: PipelineCallbacks) {
     onShowStockConfirmation,
     onShowStockWizard,
     onShowPriceChangeDialog,
+    onKitchenPrep,
     onWarning,
   } = callbacks
 
@@ -542,7 +551,56 @@ export function useInputPipeline(callbacks: PipelineCallbacks) {
     // ── Étape 1 : Nettoyage séparateurs milliers ──────────────────────────
     let sanitized = cleanThousandSeparators(rawInput)
 
-    // ── Étape 1b : Détection universelle de dépense ("-500 Zémidjan", "dépense ...", "Transport 500") ──
+    // ── Étape 1b : Sortie cuisine / Préparation ("10 spaghetti préparé", "2 plateaux oeufs cuisinés") ──
+    const kitchenPrepRegex = /\b(pr[eé]par[eé]e?s?|pr[eé]parer|cuisin[eé]e?s?|cuisiner|utilis[eé]e?s?|utiliser|sortie\s+cuisine|consomm[eé]e?s?)\b/i
+    if (onKitchenPrep && kitchenPrepRegex.test(sanitized) && !checkIfInputHasPrice(sanitized)) {
+      const offlineProducts = getOfflineProducts(shopId) || []
+      const stripped = sanitized
+        .replace(kitchenPrepRegex, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      const qtyMatch = stripped.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/)
+      const rawQty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+      let rest = (qtyMatch ? qtyMatch[2] : stripped).trim()
+
+      const isCartonWord = /^(cartons?|sacs?|packs?|bidons?)\b/i.test(rest)
+      rest = rest
+        .replace(/^(cartons?|sacs?|packs?|bidons?|paquets?|plateaux?|bo[iî]tes?|kg|kilos?|litres?|l|pi[eè]ces?)\b\s*/i, '')
+        .replace(/^(?:de|d'|du|des)\s+/i, '')
+        .trim()
+
+      const lookup = rest.toLowerCase()
+      // Priorité aux Provisions Cuisine, puis produits suivis
+      const provisions = offlineProducts.filter((p: any) => {
+        const cat = (p.category || '').toLowerCase()
+        return cat.includes('provision') || cat.includes('cuisine')
+      })
+      const matchFn = (p: any) => {
+        const pName = (p.name || '').toLowerCase().trim()
+        return pName === lookup || pName.includes(lookup) || lookup.includes(pName)
+      }
+      const matched =
+        (lookup ? provisions.find(matchFn) : null) ||
+        (lookup ? offlineProducts.find((p: any) => p.stock_tracked !== false && !p.is_unlimited && matchFn(p)) : null)
+
+      if (!matched) {
+        onWarning(`Provision « ${rest || sanitized} » introuvable en réserve. Ajoutez-la d'abord dans Menu & Boissons → Provisions.`)
+        return false
+      }
+
+      const mult = isCartonWord && Number(matched.multiplier || 1) > 1 ? Number(matched.multiplier) : 1
+      const finalQty = Math.max(1, Math.round(rawQty * mult))
+      await onKitchenPrep({
+        product: matched,
+        quantity: finalQty,
+        unitLabel: matched.unit || 'unité',
+        rawText: sanitized,
+      })
+      return true
+    }
+
+    // ── Étape 1c : Détection universelle de dépense ("-500 Zémidjan", "dépense ...", "Transport 500") ──
     if (selectedPen === 'red' || selectedPen === 'blue' || selectedPen === 'all') {
       const offlineProducts = getOfflineProducts(shopId) || []
       const expenseIntent = detectExpenseIntent(sanitized, offlineProducts)
