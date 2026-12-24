@@ -12,7 +12,7 @@ import {
   OfflineProduct,
 } from '@/lib/offlineDb'
 import { broadcastInstantSync } from '@/lib/realtimeSync'
-import { formatPrice } from '@/components/stock/stockUtils'
+import { formatPrice, getItemPurchaseValue } from '@/components/stock/stockUtils'
 
 interface CafeteriaMenuManagerProps {
   shopId: string
@@ -138,6 +138,28 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     () => drinkItems.filter(p => (p.current_stock ?? p.initial_stock ?? 0) <= (p.alert_threshold || 5)).length,
     [drinkItems]
   )
+
+  const drinksFinancials = useMemo(() => {
+    let purchaseValue = 0
+    let salesValue = 0
+    let totalBottles = 0
+    for (const item of drinkItems) {
+      const qty = Math.max(0, Number(item.current_stock ?? item.initial_stock ?? 0))
+      if (qty <= 0) continue
+      totalBottles += qty
+      purchaseValue += getItemPurchaseValue(item as any)
+      salesValue += qty * Math.max(0, Number(item.unit_price || 0))
+    }
+    const expectedProfit = Math.max(0, Math.round(salesValue - purchaseValue))
+    const marginPct = salesValue > 0 ? Math.round((expectedProfit / salesValue) * 100) : 0
+    return {
+      totalBottles,
+      purchaseValue: Math.round(purchaseValue),
+      salesValue: Math.round(salesValue),
+      expectedProfit,
+      marginPct,
+    }
+  }, [drinkItems])
 
   const lowStockProvisions = useMemo(
     () => provisionItems.filter(p => (p.current_stock ?? p.initial_stock ?? 0) <= (p.alert_threshold || 2)).length,
@@ -391,6 +413,14 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     Number(packCost) > 0 && Number(unitsPerPack) > 0
       ? Math.round(Number(packCost) / Number(unitsPerPack))
       : 0
+  const computedPreviewUnitProfit =
+    computedPreviewUnitCost > 0 && Number(unitPrice) > 0
+      ? Math.round(Number(unitPrice) - computedPreviewUnitCost)
+      : 0
+  const computedPreviewPackProfit =
+    computedPreviewUnitProfit !== 0 && Number(unitsPerPack) > 0
+      ? Math.round(computedPreviewUnitProfit * Number(unitsPerPack))
+      : 0
 
   return (
     <div className="p-3 sm:p-5 bg-[#faf5e8] min-h-full space-y-4 font-sans text-stone-900 pb-10">
@@ -634,8 +664,11 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 {buyByPack ? (
                   <span className="text-[11px] font-mono text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                    = <strong>{computedPreviewQty} bouteilles</strong> au frigo
-                    {computedPreviewUnitCost > 0 && ` • Coût revient : ${formatPrice(computedPreviewUnitCost)} / btle`}
+                    = <strong>{computedPreviewQty} btles</strong>
+                    {computedPreviewUnitCost > 0 && ` • Revient ${formatPrice(computedPreviewUnitCost)}/btle`}
+                    {computedPreviewUnitProfit > 0 && (
+                      <> • Gain : <strong>+{formatPrice(computedPreviewUnitProfit)}/btle</strong> (+{formatPrice(computedPreviewPackProfit)}/{packLabel.toLowerCase()})</>
+                    )}
                   </span>
                 ) : (
                   <span className="text-[11px] font-mono text-stone-500">Suivi unitaire direct au frigo</span>
@@ -777,18 +810,42 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
         )
       )}
 
-      {/* SECTION 2 : BOISSONS & FRIGO (avec boutons +1 Pack / Carton) */}
+      {/* SECTION 2 : BOISSONS & FRIGO (avec rentabilité exacte & boutons +1 Pack / Carton) */}
       {section === 'boissons' && (
         drinkItems.length === 0 ? (
           <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-2">
             <CupSoda className="w-8 h-8 text-emerald-700/60 mx-auto" strokeWidth={1.5} />
             <p className="text-sm font-semibold text-stone-800">Aucune boisson suivie au frigo</p>
             <p className="text-xs text-stone-500">
-              Ajoutez vos cartons/packs de boissons (Eau, Jus, Soda, Bière) — les bouteilles sont comptées automatiquement.
+              Ajoutez vos cartons/packs de boissons (Eau, Jus, Soda, Bière) — les bouteilles et votre bénéfice exact sont calculés automatiquement.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="space-y-3">
+            {/* Bilan Rentabilité Fixe des Boissons au Frigo */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono">
+              <div className="p-3 rounded-xl bg-white border border-amber-200">
+                <div className="text-[10px] uppercase font-bold text-stone-500">Coût stock frigo ({drinksFinancials.totalBottles} btles)</div>
+                <div className="text-base font-bold text-stone-900 tabular-nums mt-0.5">{formatPrice(drinksFinancials.purchaseValue)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200">
+                <div className="text-[10px] uppercase font-bold text-blue-800">Revente attendue (CA frigo)</div>
+                <div className="text-base font-bold text-blue-950 tabular-nums mt-0.5">{formatPrice(drinksFinancials.salesValue)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-[#064e3b] text-white">
+                <div className="text-[10px] uppercase font-bold text-emerald-200 flex items-center justify-between">
+                  <span>Bénéfice net boissons</span>
+                  {drinksFinancials.marginPct > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#f59e0b] text-stone-950 text-[10px] font-extrabold">
+                      {drinksFinancials.marginPct}% marge
+                    </span>
+                  )}
+                </div>
+                <div className="text-base font-bold text-[#fbbf24] tabular-nums mt-0.5">+{formatPrice(drinksFinancials.expectedProfit)}</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {drinkItems.map((item) => {
               const qty = item.current_stock ?? item.initial_stock ?? 0
               const isLow = qty <= (item.alert_threshold || 5)
@@ -796,6 +853,9 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
               const pkgName = item.packaging_name || 'Pack'
               const fullPacks = mult > 1 ? Math.floor(qty / mult) : 0
               const looseUnits = mult > 1 ? qty % mult : qty
+              const unitProfit = item.unit_cost > 0 ? Math.round((item.unit_price || 0) - item.unit_cost) : 0
+              const packProfit = mult > 1 && unitProfit !== 0 ? Math.round(unitProfit * mult) : 0
+              const stockProfit = item.unit_cost > 0 ? Math.max(0, Math.round(qty * (item.unit_price || 0) - getItemPurchaseValue(item as any))) : 0
               return (
                 <div
                   key={item.id}
@@ -814,6 +874,19 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
                         {item.unit_cost > 0 && ` • Achat : ${formatPrice(item.unit_cost)}`}
                         {mult > 1 && ` • ${pkgName} de ${mult}`}
                       </div>
+                      {unitProfit > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                            Gain : +{formatPrice(unitProfit)}/btle
+                            {packProfit > 0 ? ` (+${formatPrice(packProfit)}/${pkgName.toLowerCase()})` : ''}
+                          </span>
+                          {qty > 0 && (
+                            <span className="text-[10px] font-mono font-semibold text-stone-600 tabular-nums">
+                              Stock : +{formatPrice(stockProfit)}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <span
                       className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold tabular-nums flex-shrink-0 ${
@@ -865,6 +938,7 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
                 </div>
               )
             })}
+            </div>
           </div>
         )
       )}
