@@ -159,7 +159,7 @@ export const ShopProfileSettings: React.FC<ShopProfileSettingsProps> = ({
             <option value="boutique">Commerce / Boutique / Grossiste</option>
             <option value="resto">Cafétéria / Restaurant / Bar / Maquis</option>
             <option value="prestations">Salon de Coiffure / Atelier / Services</option>
-            <option value="particulier">Particulier / Budget du Foyer</option>
+            {activity === 'particulier' && <option value="particulier">Particulier / Budget du Foyer</option>}
           </select>
         </div>
 

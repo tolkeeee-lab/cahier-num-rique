@@ -51,20 +51,20 @@ export function getActivityLabels(activity: string = 'boutique'): ActivityLabels
 
   if (act === 'resto') {
     return {
-      title: 'Cahier de Caisse Resto & Bar',
-      spine: 'COMPAGNON DE CUISINE & CAISSE',
+      title: 'Cahier de Caisse Cafétéria & Resto',
+      spine: 'CAHIER CAFÉTÉRIA & RESTO',
       soldeJour: 'Recette du jour',
-      tiroirCash: 'Caisse resto',
+      tiroirCash: 'Caisse comptoir',
       creditsDehors: 'Arriérés clients',
       nosDettes: 'Dettes fournisseurs',
-      tabCahier: 'Mon Cahier Resto',
+      tabCahier: 'Mon Cahier',
       tabDettes: 'Carnet des Dettes',
       tabTrends: 'Analyse Ventes',
-      tabStock: 'Cuisine & Bar',
-      tabShopping: 'Ravitaillement Cuisine',
+      tabStock: 'Menu & Boissons',
+      tabShopping: 'Achats Marché & Cuisine',
       tabDemandes: 'Plats & Demandes',
       clientTitle: 'Client / Table',
-      newSalePlaceholder: 'ex: 2 poulets braisés à 3500, 3 Flag à 600...',
+      newSalePlaceholder: 'ex: 2 cafés au lait à 300, 1 pain omelette à 400...',
       stockUnitLabel: 'Plats & Boissons',
     }
   }

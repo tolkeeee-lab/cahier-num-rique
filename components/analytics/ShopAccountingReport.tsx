@@ -47,7 +47,9 @@ export function ShopAccountingReport({
   sales,
   shopId,
   shopName = 'Ma Boutique',
+  shopActivity = 'boutique',
 }: ShopAccountingReportProps) {
+  const isResto = (shopActivity || 'boutique').toLowerCase() === 'resto'
   const [period, setPeriod] = useState<'all' | 'month' | '7days' | 'today'>('all')
   const [products, setProducts] = useState<OfflineProduct[]>([])
 
@@ -170,12 +172,16 @@ export function ShopAccountingReport({
 
     const untrackedSalesCa = Math.max(0, totalSalesCa - trackedSalesCa)
 
-    // Bénéfice Net Réalisé = (Ventes avec prix d'achat connu - Coût d'achat exact) - Dépenses d'exploitation
-    // Ne jamais compter à 100 % de bénéfice un article sans prix d'achat renseigné en stock
-    const profitBaseCa = trackedSalesCa > 0 ? trackedSalesCa : totalSalesCa
-    const realProfit = trackedSalesCa > 0
-      ? Math.round(trackedSalesCa - costOfGoodsSold - totalGeneralExpenses)
-      : Math.round(totalSalesCa - totalStockPurchases - totalGeneralExpenses)
+    // Bénéfice Net Réalisé :
+    // - Mode Cafétéria / Resto (transformation d'ingrédients) : Flux global = Ventes - Achats marché/boissons - Charges d'exploitation
+    //   (évite de fausser le bénéfice quand les plats préparés comme café/omelette n'ont pas de coût unitaire en stock)
+    // - Mode Boutique (achat-revente) : Marge exacte sur articles suivis - Charges d'exploitation
+    const profitBaseCa = isResto ? totalSalesCa : (trackedSalesCa > 0 ? trackedSalesCa : totalSalesCa)
+    const realProfit = isResto
+      ? Math.round(totalSalesCa - totalStockPurchases - totalGeneralExpenses)
+      : trackedSalesCa > 0
+        ? Math.round(trackedSalesCa - costOfGoodsSold - totalGeneralExpenses)
+        : Math.round(totalSalesCa - totalStockPurchases - totalGeneralExpenses)
     const profitMarginPercent = profitBaseCa > 0 ? Math.round((realProfit / profitBaseCa) * 100) : 0
 
     // ── Valorisation Actuelle du Stock en Magasin (au franc exact pour zéro écart comptable) ──
@@ -231,7 +237,7 @@ export function ShopAccountingReport({
           : 0
       })).sort((a, b) => b.amount - a.amount),
     }
-  }, [filteredSales, products, sales])
+  }, [filteredSales, products, sales, isResto])
 
   // Partager le rapport WhatsApp
   const handleShareWhatsApp = () => {
@@ -248,13 +254,20 @@ export function ShopAccountingReport({
       <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold text-amber-950 flex items-center gap-2 font-mono">
+            <h2 className="text-lg font-semibold text-amber-950 flex items-center gap-2 font-mono flex-wrap">
               <Landmark className="w-5 h-5 text-amber-800" strokeWidth={1.75} />
               <span>Comptabilité & Bilan : {shopName}</span>
+              {isResto && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 uppercase">
+                  Mode Cafétéria / Resto
+                </span>
+              )}
             </h2>
           </div>
           <p className="text-xs text-stone-500 font-mono mt-0.5">
-            Pilotage financier certifié, chiffre d'affaires, dépenses et valorisation du stock
+            {isResto
+              ? 'Calcul en flux réel : Recettes − Achats marché & boissons − Charges d’exploitation'
+              : 'Pilotage financier certifié, chiffre d\'affaires, dépenses et valorisation du stock'}
           </p>
         </div>
 
@@ -330,7 +343,7 @@ export function ShopAccountingReport({
             {formatPrice(accounting.totalAllExpenses)}
           </div>
           <div className="text-[11px] text-rose-800 font-mono flex items-center justify-between pt-1 border-t border-rose-200">
-            <span>Achats stock : {formatPrice(accounting.totalStockPurchases)}</span>
+            <span>{isResto ? 'Marché & boissons' : 'Achats stock'} : {formatPrice(accounting.totalStockPurchases)}</span>
           </div>
         </div>
 
@@ -359,9 +372,14 @@ export function ShopAccountingReport({
             <span>Marge nette :</span>
             <span className="font-semibold tabular-nums text-white">{accounting.profitMarginPercent}%</span>
           </div>
-          {accounting.trackedSalesCa > 0 && accounting.untrackedSalesCa > 0 && (
+          {!isResto && accounting.trackedSalesCa > 0 && accounting.untrackedSalesCa > 0 && (
             <div className="text-[10px] font-mono text-emerald-200/80">
               Hors {formatPrice(accounting.untrackedSalesCa)} sans prix d&apos;achat
+            </div>
+          )}
+          {isResto && (
+            <div className="text-[10px] font-mono text-emerald-200/85">
+              Flux réel : Ventes − Marché − Charges
             </div>
           )}
         </div>
@@ -369,7 +387,7 @@ export function ShopAccountingReport({
         {/* Valeur du Stock en Magasin */}
         <div className="bg-amber-50/90 border border-amber-300/80 rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-amber-900 font-mono text-xs font-semibold">
-            <span>Valeur stock en rayon</span>
+            <span>{isResto ? 'Stock boissons & réserves' : 'Valeur stock en rayon'}</span>
             <span className="p-1.5 bg-amber-200/80 text-amber-950 rounded-xl">
               <Package className="w-4 h-4" />
             </span>

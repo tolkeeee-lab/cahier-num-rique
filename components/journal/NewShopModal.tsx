@@ -105,7 +105,7 @@ export const NewShopModal: React.FC<NewShopModalProps> = ({
                 }`}
               >
                 <Utensils className="w-5 h-5 mx-auto mb-1" strokeWidth={1.75} />
-                <span className="text-xs block font-bold">Resto / Bar</span>
+                <span className="text-xs block font-bold">Cafétéria / Resto</span>
               </button>
 
               <button
