@@ -330,14 +330,26 @@ export function SalesHistory({
           {salesByDate.slice(0, visibleDaysCount).map(([dateKey, dateSales]) => {
             const validDateSales = dateSales.filter(s => s.status !== 'crossed_out')
 
-            // 1. Chiffre d'Affaires brut (Ventes effectives de la journée)
+            const isCashAdjustmentOut = (s: Sale) =>
+              s.type === 'cash_adjustment' &&
+              ((s.notes || '').toLowerCase().includes('retrait') || s.pen_color === 'red')
+
+            const isCashAdjustmentIn = (s: Sale) =>
+              s.type === 'cash_adjustment' && !isCashAdjustmentOut(s)
+
+            // 1. Chiffre d'Affaires brut (Ventes effectives de la journée — jamais les apports de fond de caisse)
             const salesTotal = validDateSales
-              .filter(s => (s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale_credit' || s.type === 'sale') && s.type !== 'payment_client' && s.type !== 'client_request')
+              .filter(s => (s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale_credit' || s.type === 'sale') && s.type !== 'payment_client' && s.type !== 'client_request' && s.type !== 'cash_adjustment')
               .reduce((sum, s) => sum + Number(s.total || 0), 0)
 
-            // 2. Encaissements Ventes au comptant (argent liquide entré en caisse)
+            // 2. Encaissements Ventes au comptant (argent liquide entré en caisse hors apports)
             const salesCashTotal = validDateSales
-              .filter(s => (s.pen_color === 'blue' || s.type === 'sale' || s.type === 'cash_in') && s.type !== 'payment_client' && s.type !== 'client_request')
+              .filter(s => (s.pen_color === 'blue' || s.type === 'sale' || s.type === 'cash_in') && s.type !== 'payment_client' && s.type !== 'client_request' && s.type !== 'cash_adjustment')
+              .reduce((sum, s) => sum + Number(s.paid || s.total || 0), 0)
+
+            // 2b. Apports manuels de fond de caisse (comptent en trésorerie, jamais dans le CA)
+            const cashAdjustmentsInTotal = validDateSales
+              .filter(isCashAdjustmentIn)
               .reduce((sum, s) => sum + Number(s.paid || s.total || 0), 0)
 
             // 3. Règlements de dettes reçus des clients
@@ -346,7 +358,7 @@ export function SalesHistory({
               .reduce((sum, s) => sum + Number(s.paid || s.total || 0), 0)
 
             // Total des rentrées de caisse du jour
-            const totalCashIn = salesCashTotal + repaymentsReceivedTotal
+            const totalCashIn = salesCashTotal + repaymentsReceivedTotal + cashAdjustmentsInTotal
 
             // 4. Dépenses diverses réglées (hors règlements fournisseurs, déjà comptés à l'étape 6)
             const expensesTotal = validDateSales
@@ -459,6 +471,15 @@ export function SalesHistory({
                         </span>
                         <span className="font-semibold text-emerald-950 text-sm font-mono tabular-nums">+{formatPrice(salesCashTotal)}</span>
                       </div>
+                      {cashAdjustmentsInTotal > 0 && (
+                        <div className="flex justify-between items-center bg-teal-50/75 px-3 py-2 rounded-lg border border-teal-200">
+                          <span className="text-teal-900 font-medium flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-teal-600 inline-block" />
+                            <span>Apports fond de caisse (hors CA)</span>
+                          </span>
+                          <span className="font-semibold text-teal-950 text-sm font-mono tabular-nums">+{formatPrice(cashAdjustmentsInTotal)}</span>
+                        </div>
+                      )}
 
                       {repaymentsReceivedTotal > 0 && (
                         <div className="flex justify-between items-center bg-sky-50/75 px-3 py-2 rounded-lg border border-sky-200">

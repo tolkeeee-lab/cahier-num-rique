@@ -43,8 +43,17 @@ export const SaleItemCard: React.FC<SaleItemCardProps> = React.memo(({
 }) => {
   const isCrossedOut = sale.status === 'crossed_out'
 
+  const isCashAdjustmentOut =
+    sale.type === 'cash_adjustment' &&
+    ((sale.notes || '').toLowerCase().includes('retrait') || sale.pen_color === 'red')
+
   const getBadgeStyle = (color: string, type?: string) => {
     if (type === 'client_request') return 'bg-amber-50 text-amber-800 border-amber-200'
+    if (type === 'cash_adjustment') {
+      return isCashAdjustmentOut
+        ? 'bg-rose-50 text-rose-700 border-rose-200'
+        : 'bg-teal-50 text-teal-800 border-teal-200'
+    }
     switch (color) {
       case 'red':
         return 'bg-rose-50 text-rose-700 border-rose-200'
@@ -82,7 +91,9 @@ export const SaleItemCard: React.FC<SaleItemCardProps> = React.memo(({
             <span className="text-xs font-mono text-stone-500 tabular-nums">{sale.time}</span>
             <span className="font-semibold text-sm text-stone-900 truncate">{cardTitle}</span>
             <span className={`text-[11px] px-2 py-0.5 rounded-md font-medium border ${getBadgeStyle(sale.pen_color, sale.type)}`}>
-              {sale.type === 'payment_client'
+              {sale.type === 'cash_adjustment'
+                ? (isCashAdjustmentOut ? 'Retrait caisse' : 'Apport caisse')
+                : sale.type === 'payment_client'
                 ? 'Règlement reçu'
                 : sale.type === 'payment_supplier'
                 ? 'Règlement payé'

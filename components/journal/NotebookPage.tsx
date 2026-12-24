@@ -76,8 +76,14 @@ function getPenInkClass(penId: string) {
   }
 }
 
-function getBadgeClass(penId: string, type?: string) {
+function getBadgeClass(penId: string, type?: string, notes?: string) {
   if (type === 'client_request') return 'bg-amber-100/95 text-amber-950 border-amber-300 shadow-2xs font-semibold'
+  if (type === 'cash_adjustment') {
+    const isOut = (notes || '').toLowerCase().includes('retrait') || penId === 'red'
+    return isOut
+      ? 'bg-rose-100/90 text-rose-800 border-rose-300'
+      : 'bg-teal-100/90 text-teal-800 border-teal-300'
+  }
   switch (penId) {
     case 'red':    return 'bg-rose-100/90 text-rose-800 border-rose-300'
     case 'green':  return 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
@@ -87,8 +93,12 @@ function getBadgeClass(penId: string, type?: string) {
   }
 }
 
-function getPenLabel(penId: string, type?: string) {
+function getPenLabel(penId: string, type?: string, notes?: string) {
   if (type === 'client_request') return 'DEMANDE'
+  if (type === 'cash_adjustment') {
+    const isOut = (notes || '').toLowerCase().includes('retrait') || penId === 'red'
+    return isOut ? 'RETRAIT CAISSE' : 'APPORT CAISSE'
+  }
   if (type === 'payment_client') return 'RÈGLEMENT REÇU'
   if (type === 'payment_supplier') return 'RÈGLEMENT PAYÉ'
   switch (penId) {
@@ -196,16 +206,25 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
             const allDaySales = sales.filter(s => s.date === dateKey && s.status !== 'crossed_out')
             const allDayOperations = allDaySales.filter(s => s.type !== 'client_request')
 
+            const isAdjOut = (s: SaleItem) =>
+              s.type === 'cash_adjustment' &&
+              ((s.notes || '').toLowerCase().includes('retrait') || s.pen_color === 'red')
+            const isAdjIn = (s: SaleItem) => s.type === 'cash_adjustment' && !isAdjOut(s)
+
             const salesTotal = allDaySales
-              .filter(s => s.type !== 'client_request' && (s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale_credit' || s.type === 'sale'))
+              .filter(s => s.type !== 'client_request' && s.type !== 'payment_client' && s.type !== 'cash_adjustment' && (s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale_credit' || s.type === 'sale'))
               .reduce((sum, s) => sum + (s.total || 0), 0)
 
+            const cashAdjustmentsIn = allDaySales
+              .filter(isAdjIn)
+              .reduce((sum, s) => sum + (s.paid || s.total || 0), 0)
+
             const expensesTotal = allDaySales
-              .filter(s => s.pen_color === 'red' || s.type === 'cash_out')
+              .filter(s => s.pen_color === 'red' || s.type === 'cash_out' || isAdjOut(s))
               .reduce((sum, s) => sum + (s.total || 0), 0)
 
             const stockCashTotal = allDaySales
-              .filter(s => s.pen_color === 'green' || s.type === 'stock_cash')
+              .filter(s => s.pen_color === 'green' || s.type === 'stock_cash' || s.type === 'purchase_cash')
               .reduce((sum, s) => sum + (s.total || 0), 0)
 
             const purpleCreditTotal = allDaySales
@@ -217,10 +236,10 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
               .reduce((sum, s) => sum + Math.max(0, Number(s.debt ?? 0)), 0)
 
             const salesCashTotal = allDaySales
-              .filter(s => s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale' || s.type === 'sale_cash' || s.type === 'payment_client')
+              .filter(s => s.type !== 'cash_adjustment' && (s.pen_color === 'blue' || s.type === 'cash_in' || s.type === 'sale' || s.type === 'sale_cash' || s.type === 'payment_client'))
               .reduce((sum, s) => sum + (s.total || 0), 0)
 
-            const dayNet = salesTotal - expensesTotal - stockCashTotal
+            const dayNet = salesCashTotal + cashAdjustmentsIn - expensesTotal - stockCashTotal
 
             // Estimation du bénéfice net du jour (prix de vente - coût d'achat des articles connus en stock)
             let matchedRevenue = 0
@@ -229,6 +248,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
               const isSale =
                 s.type !== 'client_request' &&
                 s.type !== 'payment_client' &&
+                s.type !== 'cash_adjustment' &&
                 (s.pen_color === 'blue' || s.pen_color === 'yellow' || s.type === 'cash_in' || s.type === 'sale_credit' || s.type === 'sale')
               if (!isSale || !Array.isArray(s.articles)) continue
               for (const art of s.articles) {
@@ -454,8 +474,8 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                           <div className="flex-grow space-y-0.5 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {/* 1. Type d'écriture tout devant */}
-                              <span className={`text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border flex-shrink-0 shadow-2xs ${getBadgeClass(sale.pen_color, sale.type)}`}>
-                                {getPenLabel(sale.pen_color, sale.type)}
+                              <span className={`text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border flex-shrink-0 shadow-2xs ${getBadgeClass(sale.pen_color, sale.type, sale.notes)}`}>
+                                {getPenLabel(sale.pen_color, sale.type, sale.notes)}
                               </span>
 
                               {/* 2. Heure propre sans secondes */}
