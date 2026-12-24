@@ -329,7 +329,12 @@ const cleanData: Record<string, any> = sanitizeProductData({
     // pour éviter que d'anciennes ventes antérieures ne le mettent immédiatement en rupture (stock 0).
     const numericInitialStock = Number(cleanData.initial_stock) || 0
     cleanData.current_stock = numericInitialStock
-    if (numericInitialStock > 0) {
+    if (body.stock_tracked !== undefined) {
+      cleanData.stock_tracked = Boolean(body.stock_tracked)
+      if (cleanData.stock_tracked) {
+        cleanData.tracking_started_at = new Date().toISOString()
+      }
+    } else if (numericInitialStock > 0) {
       cleanData.stock_tracked = true
       cleanData.tracking_started_at = new Date().toISOString()
     }

@@ -94,9 +94,24 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     loadProducts()
   }, [loadProducts])
 
-  const isMenuDish = (p: OfflineProduct) => p.stock_tracked === false || p.is_unlimited === true
-  const isProvision = (p: OfflineProduct) =>
-    !isMenuDish(p) && ((p.category || '').toLowerCase().includes('provision') || (p.category || '').toLowerCase().includes('cuisine'))
+  const isProvision = (p: OfflineProduct) => {
+    const cat = (p.category || '').toLowerCase()
+    return cat.includes('provision') || cat.includes('cuisine')
+  }
+
+  const isMenuDish = (p: OfflineProduct) => {
+    if (isProvision(p)) return false
+    const cat = (p.category || '').toLowerCase()
+    if (cat.includes('carte') || cat.includes('plat')) return true
+    if (p.stock_tracked === false || p.is_unlimited === true) return true
+    // Rattrapage propre pour les plats créés avant ce correctif (0 stock, 0 prix d'achat, hors boisson)
+    const qty = Number(p.current_stock ?? p.initial_stock ?? 0)
+    const cost = Number(p.unit_cost || 0)
+    if (!cat.includes('boisson') && qty === 0 && cost === 0 && Number(p.unit_price || 0) > 0) {
+      return true
+    }
+    return false
+  }
 
   const carteItems = useMemo(() => {
     const q = search.trim().toLowerCase()
