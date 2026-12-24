@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { ShopAccountingReport } from '@/components/analytics/ShopAccountingReport'
+import { MultiShopOverviewCard } from '@/components/analytics/MultiShopOverviewCard'
 import { HouseholdBudgetWidget } from '@/components/analytics/HouseholdBudgetWidget'
 import { RestaurantAnalyticsWidget } from '@/components/analytics/RestaurantAnalyticsWidget'
 import { ServicesAnalyticsWidget } from '@/components/analytics/ServicesAnalyticsWidget'
@@ -34,6 +35,7 @@ interface AnalyticsDashboardProps {
   shopId?: string
   userRole?: string
   onRefreshData?: () => void
+  onSelectShop?: (shopId: string) => void
 }
 
 export function AnalyticsDashboard({
@@ -42,7 +44,8 @@ export function AnalyticsDashboard({
   currentShopActivity,
   shopId,
   userRole = 'owner',
-  onRefreshData
+  onRefreshData,
+  onSelectShop
 }: AnalyticsDashboardProps) {
   const [period, setPeriod] = useState<'today' | '7days' | 'month' | 'all'>('all')
   const [showSyscohada, setShowSyscohada] = useState(false)
@@ -211,6 +214,15 @@ export function AnalyticsDashboard({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Vue Globale Multi-Établissements (uniquement si le Patron possède 2+ boutiques/cafétérias) */}
+      {isExecutive && userShops.length >= 2 && (
+        <MultiShopOverviewCard
+          shops={userShops}
+          activeShopId={activeShopId}
+          onSelectShop={onSelectShop}
+        />
       )}
 
       {/* ── 1. Vue Comptabilité Complète (Par défaut) ── */}

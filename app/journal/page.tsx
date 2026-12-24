@@ -16,6 +16,7 @@ const AnalyticsDashboard = dynamic(() => import('@/components/AnalyticsDashboard
 const ShoppingListManager = dynamic(() => import('@/components/ShoppingListManager').then((m) => m.ShoppingListManager), { ssr: false, loading: TabSkeleton })
 const RequestedProductsManager = dynamic(() => import('@/components/RequestedProductsManager').then((m) => m.RequestedProductsManager), { ssr: false, loading: TabSkeleton })
 const StockManager = dynamic(() => import('@/components/StockManager').then((m) => m.StockManager), { ssr: false, loading: TabSkeleton })
+const CafeteriaMenuManager = dynamic(() => import('@/components/stock/CafeteriaMenuManager').then((m) => m.CafeteriaMenuManager), { ssr: false, loading: TabSkeleton })
 const SettingsManager = dynamic(() => import('@/components/SettingsManager').then((m) => m.SettingsManager), { ssr: false, loading: TabSkeleton })
 const ParticulierDashboard = dynamic(() => import('@/components/ParticulierDashboard').then((m) => m.ParticulierDashboard), { ssr: false, loading: TabSkeleton })
 const SalesHistory = dynamic(() => import('@/components/SalesHistory').then((m) => m.SalesHistory), { ssr: false, loading: TabSkeleton })
@@ -1254,11 +1255,18 @@ export default function JournalPage() {
             )}
             {activeTab === 'stock' && (
               <div className="flex-1 min-h-0 overflow-y-auto">
-                <StockManager 
-                  shopId={shopManager.shopId} 
-                  isEmployee={isEmployeeRole(effectiveRole)}
-                  sales={journalData.allSales}
-                />
+                {shopManager.shopActivity === 'resto' ? (
+                  <CafeteriaMenuManager
+                    shopId={shopManager.shopId}
+                    isEmployee={isEmployeeRole(effectiveRole)}
+                  />
+                ) : (
+                  <StockManager 
+                    shopId={shopManager.shopId} 
+                    isEmployee={isEmployeeRole(effectiveRole)}
+                    sales={journalData.allSales}
+                  />
+                )}
               </div>
             )}
             {activeTab === 'analytics' && (
@@ -1266,8 +1274,13 @@ export default function JournalPage() {
                 <AnalyticsDashboard 
                   sales={journalData.allSales} 
                   shopId={shopManager.shopId} 
+                  userShops={shopManager.userShops}
                   userRole={effectiveRole}
                   currentShopActivity={shopManager.shopActivity}
+                  onSelectShop={(id) => {
+                    shopManager.handleSwitchShop(id)
+                    setActiveTab('cahier')
+                  }}
                 />
               </div>
             )}
