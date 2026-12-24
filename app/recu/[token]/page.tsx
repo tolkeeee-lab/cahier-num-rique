@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { CheckCircle2, ShieldCheck, Clock, Store, User, AlertTriangle, Loader2 } from 'lucide-react'
+import { CheckCircle2, ShieldCheck, Clock, Store, User, AlertTriangle, Loader2, Printer } from 'lucide-react'
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
 
 interface PublicReceipt {
@@ -112,18 +112,18 @@ export default function PublicReceiptPage() {
   const isConfirmed = Boolean(receipt?.confirmed_at)
 
   return (
-    <main className="min-h-screen bg-[#064e3b] text-stone-900 flex flex-col items-center justify-center p-4 sm:p-6 font-sans">
+    <main className="min-h-screen bg-[#064e3b] print:bg-white text-stone-900 flex flex-col items-center justify-center p-4 sm:p-6 print:p-2 font-sans">
       <div className="w-full max-w-md space-y-4">
         {/* Badge Marque */}
         <div className="flex justify-center">
-          <div className="inline-flex items-center gap-2 bg-[#faf5e8] border-2 border-[#f59e0b] px-4 py-1.5 rounded-full text-xs font-mono font-bold text-[#064e3b] shadow-md">
+          <div className="inline-flex items-center gap-2 bg-[#faf5e8] print:bg-white border-2 border-[#f59e0b] px-4 py-1.5 rounded-full text-xs font-mono font-bold text-[#064e3b] shadow-md print:shadow-none">
             <ShieldCheck className="w-4 h-4 text-[#064e3b]" strokeWidth={2} />
             <span>CAHIER NUMÉRIQUE • REÇU CERTIFIÉ</span>
           </div>
         </div>
 
         {/* Carte Reçu Papier Ivoire */}
-        <div className="bg-[#faf5e8] border-2 border-[#e2d6be] rounded-3xl p-6 shadow-2xl space-y-5">
+        <div className="bg-[#faf5e8] print:bg-white border-2 border-[#e2d6be] print:border-stone-300 rounded-3xl print:rounded-xl p-6 shadow-2xl print:shadow-none space-y-5">
           {loading ? (
             <div className="py-12 flex flex-col items-center gap-3 text-stone-600">
               <Loader2 className="w-7 h-7 animate-spin text-[#064e3b]" />
@@ -233,7 +233,7 @@ export default function PublicReceiptPage() {
                     type="button"
                     onClick={handleConfirm}
                     disabled={isConfirming}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-[#064e3b] hover:bg-[#075e47] text-[#fbbf24] font-bold text-sm shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="print:hidden w-full py-3.5 px-4 rounded-2xl bg-[#064e3b] hover:bg-[#075e47] text-[#fbbf24] font-bold text-sm shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {isConfirming ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -248,12 +248,24 @@ export default function PublicReceiptPage() {
                   </button>
                 </div>
               )}
+
+              {/* Bouton Imprimer / PDF */}
+              <div className="pt-1 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-amber-50 text-stone-800 border border-amber-300 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-colors"
+                >
+                  <Printer className="w-4 h-4 text-[#064e3b]" strokeWidth={1.75} />
+                  <span>Imprimer / Enregistrer en PDF</span>
+                </button>
+              </div>
             </>
           ) : null}
         </div>
 
         {/* Footer viral discret */}
-        <div className="text-center text-xs text-emerald-100/85 space-y-1">
+        <div className="text-center text-xs text-emerald-100/85 print:text-stone-500 space-y-1">
           <p>
             Reçu numérique généré par{' '}
             <Link href="/" className="font-bold text-[#fbbf24] underline underline-offset-2">

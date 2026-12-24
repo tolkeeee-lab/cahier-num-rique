@@ -26,6 +26,9 @@ CREATE INDEX IF NOT EXISTS idx_payment_receipts_token ON public.payment_receipts
 
 ALTER TABLE public.payment_receipts ENABLE ROW LEVEL SECURITY;
 
+GRANT SELECT, INSERT ON public.payment_receipts TO authenticated;
+GRANT ALL ON public.payment_receipts TO service_role;
+
 DROP POLICY IF EXISTS "payment_receipts_tenant_select" ON public.payment_receipts;
 DROP POLICY IF EXISTS "payment_receipts_tenant_insert" ON public.payment_receipts;
 
@@ -34,6 +37,12 @@ CREATE POLICY "payment_receipts_tenant_select" ON public.payment_receipts
   TO authenticated
   USING (
     (auth.jwt()->>'role' = 'service_role')
+    OR (shop_id = auth.uid()::VARCHAR)
+    OR EXISTS (
+      SELECT 1 FROM public.shops s
+      WHERE (s.id::VARCHAR = payment_receipts.shop_id OR s.shop_code = payment_receipts.shop_id)
+        AND s.owner_id = auth.uid()
+    )
     OR (shop_id IN (SELECT get_user_authorized_shop_ids()))
   );
 
@@ -42,6 +51,12 @@ CREATE POLICY "payment_receipts_tenant_insert" ON public.payment_receipts
   TO authenticated
   WITH CHECK (
     (auth.jwt()->>'role' = 'service_role')
+    OR (shop_id = auth.uid()::VARCHAR)
+    OR EXISTS (
+      SELECT 1 FROM public.shops s
+      WHERE (s.id::VARCHAR = payment_receipts.shop_id OR s.shop_code = payment_receipts.shop_id)
+        AND s.owner_id = auth.uid()
+    )
     OR (shop_id IN (SELECT get_user_authorized_shop_ids()))
   );
 
