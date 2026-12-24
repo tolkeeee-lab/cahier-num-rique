@@ -10,7 +10,8 @@ import {
   TrendingUp,
   Scale,
   FileText,
-  Landmark
+  Landmark,
+  CookingPot
 } from 'lucide-react'
 import { getOfflineProducts, OfflineProduct } from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
@@ -108,8 +109,32 @@ export function ShopAccountingReport({
     let totalSupplierPayments = 0  // Règlements fournisseurs (flux trésorerie, déjà comptés dans l'achat à crédit)
 
     const expenseCategoryMap: Record<string, number> = {}
+    const kitchenPrepMap: Record<string, { name: string; quantity: number; unit: string; estimatedCost: number }> = {}
+    let totalKitchenPrepCost = 0
 
     filteredSales.forEach(s => {
+      // 00. Sorties cuisine (préparation marmite : 0 F caisse, suivi contrôle ingrédients)
+      if (s.type === 'kitchen_prep') {
+        const arts = Array.isArray(s.articles) ? s.articles : []
+        arts.forEach((art) => {
+          const rawName = (art?.name || '').trim()
+          if (!rawName) return
+          const key = rawName.toLowerCase()
+          const matchedProd = products.find(p => (p.name || '').toLowerCase().trim() === key)
+          const qty = Math.max(0, Number(art.quantity) || 0)
+          const unitCost = Number(matchedProd?.unit_cost || 0)
+          const cost = Math.round(qty * unitCost)
+          const unit = matchedProd?.unit || 'unité'
+          totalKitchenPrepCost += cost
+          if (!kitchenPrepMap[key]) {
+            kitchenPrepMap[key] = { name: matchedProd?.name || rawName, quantity: 0, unit, estimatedCost: 0 }
+          }
+          kitchenPrepMap[key].quantity += qty
+          kitchenPrepMap[key].estimatedCost += cost
+        })
+        return
+      }
+
       // 0. Règlements Fournisseurs : remboursement d'une dette déjà enregistrée à l'achat (ne pas double-compter en charge)
       if (s.type === 'payment_supplier') {
         totalSupplierPayments += (s.paid || s.total || 0)
@@ -211,6 +236,11 @@ export function ShopAccountingReport({
       )
       .reduce((sum, s) => sum + Math.max(0, Number(s.debt || 0)), 0)
 
+    const kitchenPrepBreakdown = Object.values(kitchenPrepMap).sort((a, b) => b.estimatedCost - a.estimatedCost || b.quantity - a.quantity)
+    const kitchenFoodCostRatio = totalSalesCa > 0 && totalKitchenPrepCost > 0
+      ? Math.round((totalKitchenPrepCost / totalSalesCa) * 100)
+      : 0
+
     return {
       totalSalesCa,
       totalCashReceived,
@@ -229,6 +259,9 @@ export function ShopAccountingReport({
       expectedStockProfit,
       totalUnitsInStock,
       allTimeUnpaidDebts,
+      totalKitchenPrepCost,
+      kitchenPrepBreakdown,
+      kitchenFoodCostRatio,
       expenseCategoryBreakdown: Object.entries(expenseCategoryMap).map(([cat, amt]) => ({
         category: cat,
         amount: amt,
@@ -401,6 +434,57 @@ export function ShopAccountingReport({
           </div>
         </div>
       </div>
+
+      {/* ── 2b. Contrôle Cuisine (Mode Cafétéria / Resto uniquement) : Ingrédients sortis vs Recettes ── */}
+      {isResto && (
+        <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap border-b border-amber-200 pb-2.5">
+            <div className="flex items-center gap-2 text-amber-950 font-semibold font-mono text-sm">
+              <CookingPot className="w-4 h-4 text-emerald-800" strokeWidth={1.75} />
+              <span>Ingrédients sortis en cuisine (Contrôle marmite)</span>
+            </div>
+            <div className="flex items-center gap-2 font-mono text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 font-bold tabular-nums">
+                Coût sorti : {formatPrice(accounting.totalKitchenPrepCost)}
+              </span>
+              {accounting.kitchenFoodCostRatio > 0 && (
+                <span className={`px-2.5 py-1 rounded-lg font-bold tabular-nums border ${
+                  accounting.kitchenFoodCostRatio <= 45
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                    : 'bg-rose-50 text-rose-800 border-rose-300'
+                }`}>
+                  {accounting.kitchenFoodCostRatio}% des ventes
+                </span>
+              )}
+            </div>
+          </div>
+
+          {accounting.kitchenPrepBreakdown.length === 0 ? (
+            <p className="text-xs text-stone-500 font-mono">
+              Aucune sortie cuisine enregistrée sur cette période. Tapez par exemple <strong className="text-stone-800">« 5 spaghetti préparé »</strong> dans Mon Cahier pour suivre le coût réel des ingrédients sortis face à vos recettes.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-xs">
+              {accounting.kitchenPrepBreakdown.map((item) => (
+                <div
+                  key={item.name}
+                  className="p-2.5 rounded-xl bg-[#faf5e8] border border-amber-200 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-stone-900 truncate">{item.name}</div>
+                    <div className="text-[11px] text-stone-600 tabular-nums">
+                      {item.quantity} {item.unit}{item.quantity > 1 && !item.unit.endsWith('s') && item.unit !== 'kg' ? 's' : ''} sorti{item.quantity > 1 ? 's' : ''}
+                    </div>
+                  </div>
+                  <span className="font-bold text-emerald-900 tabular-nums flex-shrink-0">
+                    {formatPrice(item.estimatedCost)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── 3. Section Valorisation Complète du Stock ── */}
       <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs space-y-3">
