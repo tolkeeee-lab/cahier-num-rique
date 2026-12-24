@@ -122,7 +122,10 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
                 }
               }
 
-              if (bestRow?.shop_id) {
+              // IMPORTANT : Ce raccourci mono-boutique est STRICTEMENT réservé aux employés non-propriétaires.
+              // Un propriétaire ('owner') peut posséder plusieurs points de vente (Boutique + Cafétérias) dans public.shops
+              // et doit donc poursuivre vers la Section 2 pour charger TOUTES ses boutiques avec leur vraie activité.
+              if (bestRow?.shop_id && bestRow.role !== 'owner') {
                 assignedShopId = bestRow.shop_id
                 if (bestRow.role) assignedRole = bestRow.role
 
@@ -256,13 +259,17 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
           const { data: dbShops, error: dbErr } = await Promise.race([fetchPromise, timeoutPromise])
 
           if (!dbErr && dbShops && dbShops.length > 0) {
-            ownerShops = dbShops.map(s => ({
+            const cloudShops: Shop[] = dbShops.map(s => ({
               id: s.id,
               name: s.name || mappedUser?.shop_name || 'Mon Point de Vente',
               activity: s.activity || mappedUser?.activity || 'boutique',
               country: s.country || 'BJ',
               city: s.city || '',
             }))
+            // Fusionner les boutiques créées localement qui ne seraient pas encore dans le cloud
+            const cloudIds = new Set(cloudShops.map(s => s.id.toLowerCase()))
+            const localOnly = cachedShops.filter(s => s.id && !cloudIds.has(s.id.toLowerCase()))
+            ownerShops = [...cloudShops, ...localOnly]
           }
         } catch (e) {
           console.warn('[ShopManager] Erreur lecture shops Supabase:', e)
