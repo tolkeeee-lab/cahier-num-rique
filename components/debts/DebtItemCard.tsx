@@ -2,8 +2,13 @@
 
 import React, { useEffect, useState } from 'react'
 import { formatPrice } from '@/lib/penUtils'
-import { MessageCircle, Phone, Banknote, AlertTriangle, Calendar, ChevronDown, CheckCircle2, FileText, Check, X } from 'lucide-react'
+import { MessageCircle, Phone, Banknote, AlertTriangle, Calendar, ChevronDown, CheckCircle2, FileText, Check, X, ShieldCheck, Clock } from 'lucide-react'
 import { getTodayDateString } from '@/lib/dateUtils'
+import {
+  PaymentReceiptRecord,
+  createPaymentReceipt,
+  openReceiptWhatsApp,
+} from '@/lib/paymentReceipts'
 
 export interface DebtHistoryEntry {
   id: string
@@ -32,6 +37,8 @@ interface DebtItemCardProps {
   shopId?: string
   shopName?: string
   history?: DebtHistoryEntry[]
+  receipts?: PaymentReceiptRecord[]
+  onReceiptCreated?: (receipt: PaymentReceiptRecord) => void
   onOpenRepaymentModal?: (debt: Debt) => void
 }
 
@@ -99,9 +106,12 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
   shopId,
   shopName,
   history = [],
+  receipts = [],
+  onReceiptCreated,
   onOpenRepaymentModal,
 }) => {
   const [expanded, setExpanded] = useState(false)
+  const [sendingReceiptId, setSendingReceiptId] = useState<string | null>(null)
   const [savedPhoneRaw, setSavedPhoneRaw] = useState('')
   const [editingPhone, setEditingPhone] = useState(false)
   const [phoneDraft, setPhoneDraft] = useState('')
@@ -451,25 +461,114 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                   ? entry.articles.map((a) => `${a.quantity || 1}x ${a.name || 'Article'}`).join(', ')
                   : (entry.notes || (isPayment ? 'Remboursement' : 'Crédit')).replace(/\s*\[Échéance:\s*\d{4}-\d{2}-\d{2}\]/gi, '').trim()
 
+              const matchedReceipt = isPayment
+                ? receipts.find((r) => r.sale_id === entry.id) ||
+                  receipts.find((r) => Math.round(Number(r.amount_paid)) === Math.round(Number(entry.amount)))
+                : undefined
+
+              const handleSendCertifiedReceipt = async (e: React.MouseEvent) => {
+                e.stopPropagation()
+                if (matchedReceipt) {
+                  openReceiptWhatsApp({
+                    token: matchedReceipt.token,
+                    shopName: matchedReceipt.shop_name,
+                    counterpartyName: matchedReceipt.counterparty_name,
+                    phone: targetPhone || matchedReceipt.counterparty_phone || undefined,
+                    receiptType: matchedReceipt.receipt_type,
+                    amountPaid: matchedReceipt.amount_paid,
+                    remainingDebt: matchedReceipt.remaining_debt,
+                  })
+                  return
+                }
+                setSendingReceiptId(entry.id)
+                try {
+                  const created = await createPaymentReceipt({
+                    shopId: shopId || '',
+                    shopName: shopName || 'Ma Boutique',
+                    saleId: entry.id,
+                    counterpartyName: debt.client_name,
+                    counterpartyPhone: savedPhoneRaw || undefined,
+                    receiptType: isSupplier ? 'supplier_payment' : 'client_payment',
+                    amountPaid: entry.amount,
+                    remainingDebt: debt.amount_owed,
+                    notes: articleSummary,
+                  })
+                  if (created) {
+                    onReceiptCreated?.(created)
+                    openReceiptWhatsApp({
+                      token: created.token,
+                      shopName: created.shop_name,
+                      counterpartyName: created.counterparty_name,
+                      phone: targetPhone || undefined,
+                      receiptType: created.receipt_type,
+                      amountPaid: created.amount_paid,
+                      remainingDebt: created.remaining_debt,
+                    })
+                  }
+                } finally {
+                  setSendingReceiptId(null)
+                }
+              }
+
               return (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between gap-2 text-[11px] py-1 border-b border-stone-900/5 last:border-b-0"
+                  className="py-1.5 border-b border-stone-900/5 last:border-b-0 space-y-1"
                 >
-                  <div className="min-w-0">
-                    <span className="font-mono text-stone-500 mr-2">
-                      {entry.date}
-                      {entry.time ? ` ${entry.time}` : ''}
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="min-w-0">
+                      <span className="font-mono text-stone-500 mr-2">
+                        {entry.date}
+                        {entry.time ? ` ${entry.time}` : ''}
+                      </span>
+                      <span className="text-stone-800 truncate">{articleSummary}</span>
+                    </div>
+                    <span
+                      className={`font-mono font-semibold tabular-nums flex-shrink-0 ${
+                        isPayment ? 'text-emerald-700' : 'text-rose-800'
+                      }`}
+                    >
+                      {isPayment ? `-${formatPrice(entry.amount)}` : `+${formatPrice(entry.amount)}`}
                     </span>
-                    <span className="text-stone-800 truncate">{articleSummary}</span>
                   </div>
-                  <span
-                    className={`font-mono font-semibold tabular-nums flex-shrink-0 ${
-                      isPayment ? 'text-emerald-700' : 'text-rose-800'
-                    }`}
-                  >
-                    {isPayment ? `-${formatPrice(entry.amount)}` : `+${formatPrice(entry.amount)}`}
-                  </span>
+
+                  {isPayment && (
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      {matchedReceipt?.confirmed_at ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          <ShieldCheck className="w-3 h-3 text-emerald-700" strokeWidth={2} />
+                          <span>
+                            Confirmé par {matchedReceipt.confirmed_by_name || debt.client_name} le{' '}
+                            {new Date(matchedReceipt.confirmed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}{' '}
+                            à {new Date(matchedReceipt.confirmed_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </span>
+                      ) : matchedReceipt ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                          <Clock className="w-3 h-3 text-amber-700" strokeWidth={1.75} />
+                          <span>En attente de confirmation</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-stone-400 font-mono">Reçu non envoyé</span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleSendCertifiedReceipt}
+                        disabled={sendingReceiptId === entry.id}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-900/15 text-[10px] font-semibold cursor-pointer active:scale-[0.97] disabled:opacity-50"
+                      >
+                        <MessageCircle className="w-3 h-3" strokeWidth={1.75} />
+                        <span>
+                          {sendingReceiptId === entry.id
+                            ? 'Création…'
+                            : matchedReceipt
+                            ? 'Renvoyer reçu'
+                            : 'Reçu à confirmer'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })

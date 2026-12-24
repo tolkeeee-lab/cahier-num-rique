@@ -8,7 +8,15 @@ import { DebtRepaymentModal } from '@/components/sales/DebtRepaymentModal'
 import { saveOfflineSale, generateOfflineId, getOfflineSales, markAsSynced, OfflineSale } from '@/lib/offlineDb'
 import { broadcastInstantSync } from '@/lib/realtimeSync'
 import { getTodayDateString } from '@/lib/dateUtils'
-import { X, CheckCircle2 } from 'lucide-react'
+import { X, CheckCircle2, ShieldCheck, MessageCircle } from 'lucide-react'
+import {
+  fetchShopPaymentReceipts,
+  createPaymentReceipt,
+  openReceiptWhatsApp,
+  getSavedDebtPhone,
+  PaymentReceiptRecord,
+} from '@/lib/paymentReceipts'
+import { formatPrice } from '@/lib/penUtils'
 
 interface Debt {
   id: string
@@ -50,6 +58,8 @@ export function DebtsBook({
   const [onlyToFollowUp, setOnlyToFollowUp] = useState(false)
   const [sortBy, setSortBy] = useState<DebtSortOption>('amount_desc')
   const [activeRepayDebt, setActiveRepayDebt] = useState<Debt | null>(null)
+  const [receipts, setReceipts] = useState<PaymentReceiptRecord[]>([])
+  const [lastCreatedReceipt, setLastCreatedReceipt] = useState<PaymentReceiptRecord | null>(null)
 
   // Formulaire rapide "+ Nouvelle dette"
   const [showNewDebtForm, setShowNewDebtForm] = useState(false)
@@ -131,14 +141,20 @@ export function DebtsBook({
 
   useEffect(() => {
     loadDebts()
-    const handleSalesUpdate = () => loadDebts()
+    if (shopId) {
+      fetchShopPaymentReceipts(shopId).then(setReceipts)
+    }
+    const handleSalesUpdate = () => {
+      loadDebts()
+      if (shopId) fetchShopPaymentReceipts(shopId).then(setReceipts)
+    }
     window.addEventListener('cahier_sale_created', handleSalesUpdate)
     window.addEventListener('cahier_sales_updated', handleSalesUpdate)
     return () => {
       window.removeEventListener('cahier_sale_created', handleSalesUpdate)
       window.removeEventListener('cahier_sales_updated', handleSalesUpdate)
     }
-  }, [loadDebts])
+  }, [loadDebts, shopId])
 
   // Indexer l'historique des écritures par (type, nom) pour le panneau dépliable de chaque fiche
   const historyByKey = useMemo(() => {
@@ -338,6 +354,26 @@ export function DebtsBook({
     }
 
     setActiveRepayDebt(null)
+
+    // Générer immédiatement le reçu certifié à faire confirmer sur WhatsApp
+    const remainingAfter = Math.max(0, Number(debt.amount_owed || 0) - repayAmount)
+    const savedPhone = getSavedDebtPhone(shopId, debt.client_name)
+    createPaymentReceipt({
+      shopId,
+      shopName,
+      saleId,
+      counterpartyName: debt.client_name,
+      counterpartyPhone: savedPhone,
+      receiptType: isSupplier ? 'supplier_payment' : 'client_payment',
+      amountPaid: repayAmount,
+      remainingDebt: remainingAfter,
+      notes: customNotes,
+    }).then((created) => {
+      if (created) {
+        setReceipts((prev) => [created, ...prev])
+        setLastCreatedReceipt(created)
+      }
+    })
 
     const currentOffline = getOfflineSales(shopId)
     const combinedSales = [
@@ -561,6 +597,51 @@ export function DebtsBook({
         </form>
       )}
 
+      {/* Bandeau rapide d'envoi du reçu certifié après un paiement */}
+      {lastCreatedReceipt && (
+        <div className="p-3.5 rounded-xl bg-[#064e3b] text-white border border-[#f59e0b]/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <ShieldCheck className="w-5 h-5 text-[#fbbf24] flex-shrink-0 mt-0.5" strokeWidth={2} />
+            <div className="text-xs space-y-0.5">
+              <div className="font-bold text-white">
+                Reçu certifié prêt : {formatPrice(lastCreatedReceipt.amount_paid)} ({lastCreatedReceipt.counterparty_name})
+              </div>
+              <div className="text-emerald-100/90 text-[11px]">
+                Envoyez-le sur WhatsApp pour qu&apos;il clique et confirme la réception.
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                openReceiptWhatsApp({
+                  token: lastCreatedReceipt.token,
+                  shopName: lastCreatedReceipt.shop_name,
+                  counterpartyName: lastCreatedReceipt.counterparty_name,
+                  phone: lastCreatedReceipt.counterparty_phone || undefined,
+                  receiptType: lastCreatedReceipt.receipt_type,
+                  amountPaid: lastCreatedReceipt.amount_paid,
+                  remainingDebt: lastCreatedReceipt.remaining_debt,
+                })
+              }
+              className="px-3 py-1.5 rounded-lg bg-[#f59e0b] hover:bg-amber-400 text-stone-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+            >
+              <MessageCircle className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>Envoyer reçu WhatsApp</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastCreatedReceipt(null)}
+              className="p-1.5 rounded-lg text-emerald-200 hover:text-white cursor-pointer"
+              title="Fermer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Liste des dettes */}
       {filteredDebts.length === 0 ? (
         <div className="p-10 text-center bg-[#faf5e8] rounded-xl border border-stone-900/10 space-y-1.5">
@@ -574,6 +655,12 @@ export function DebtsBook({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {filteredDebts.map((debt) => {
             const key = `${debt.debt_type === 'supplier' ? 'supplier' : 'client'}:${(debt.client_name || '').trim().toLowerCase()}`
+            const rType = debt.debt_type === 'supplier' ? 'supplier_payment' : 'client_payment'
+            const debtReceipts = receipts.filter(
+              (r) =>
+                r.receipt_type === rType &&
+                (r.counterparty_name || '').trim().toLowerCase() === (debt.client_name || '').trim().toLowerCase()
+            )
             return (
               <DebtItemCard
                 key={key}
@@ -581,6 +668,8 @@ export function DebtsBook({
                 shopId={shopId}
                 shopName={shopName}
                 history={historyByKey.get(key) || []}
+                receipts={debtReceipts}
+                onReceiptCreated={(rec) => setReceipts((prev) => [rec, ...prev])}
                 onOpenRepaymentModal={(d) => setActiveRepayDebt(d)}
               />
             )
