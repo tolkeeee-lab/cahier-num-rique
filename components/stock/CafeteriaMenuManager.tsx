@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { Coffee, CupSoda, Plus, Trash2, Check, AlertTriangle, Sparkles, Search } from 'lucide-react'
+import { Coffee, CupSoda, CookingPot, Plus, Trash2, Check, AlertTriangle, Sparkles, Search, Package } from 'lucide-react'
 import {
   getOfflineProducts,
   saveOfflineProduct,
@@ -19,6 +19,8 @@ interface CafeteriaMenuManagerProps {
   isEmployee?: boolean
 }
 
+type CafeteriaSection = 'carte' | 'boissons' | 'provisions'
+
 const STARTER_MENU: Array<{ name: string; price: number }> = [
   { name: 'Café noir', price: 200 },
   { name: 'Café au lait', price: 300 },
@@ -27,18 +29,37 @@ const STARTER_MENU: Array<{ name: string; price: number }> = [
   { name: 'Spaghetti', price: 500 },
 ]
 
+const STARTER_PROVISIONS: Array<{ name: string; unit: string; qty: number; cost: number; alert: number }> = [
+  { name: 'Œufs', unit: 'plateau', qty: 4, cost: 2500, alert: 2 },
+  { name: 'Spaghetti', unit: 'paquet', qty: 12, cost: 450, alert: 4 },
+  { name: 'Viande', unit: 'kg', qty: 3, cost: 3500, alert: 1 },
+  { name: 'Lait concentré', unit: 'boîte', qty: 10, cost: 650, alert: 3 },
+  { name: 'Huile cuisine', unit: 'litre', qty: 5, cost: 1300, alert: 2 },
+]
+
 export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMenuManagerProps) {
-  const [section, setSection] = useState<'carte' | 'boissons'>('carte')
+  const [section, setSection] = useState<CafeteriaSection>('carte')
   const [products, setProducts] = useState<OfflineProduct[]>([])
   const [search, setSearch] = useState('')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  // Formulaire rapide
+  // Champs communs
   const [name, setName] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [unitCost, setUnitCost] = useState('')
   const [initialStock, setInitialStock] = useState('')
+
+  // Boissons : achat au pack / carton / casier
+  const [buyByPack, setBuyByPack] = useState(true)
+  const [packCount, setPackCount] = useState('1')
+  const [unitsPerPack, setUnitsPerPack] = useState('12')
+  const [packCost, setPackCost] = useState('')
+  const [packLabel, setPackLabel] = useState('Pack')
+
+  // Provisions cuisine : unité & seuil d'alerte
+  const [provisionUnit, setProvisionUnit] = useState('plateau')
+  const [provisionAlert, setProvisionAlert] = useState('2')
 
   const notify = (msg: string) => {
     setFeedback(msg)
@@ -65,7 +86,7 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
         replaceOfflineProducts(shopId, merged)
       }
     } catch {
-      // Mode hors-ligne : on conserve le cache local
+      // Hors-ligne : on conserve le cache local
     }
   }, [shopId])
 
@@ -74,6 +95,8 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
   }, [loadProducts])
 
   const isMenuDish = (p: OfflineProduct) => p.stock_tracked === false || p.is_unlimited === true
+  const isProvision = (p: OfflineProduct) =>
+    !isMenuDish(p) && ((p.category || '').toLowerCase().includes('provision') || (p.category || '').toLowerCase().includes('cuisine'))
 
   const carteItems = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -85,13 +108,25 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
   const drinkItems = useMemo(() => {
     const q = search.trim().toLowerCase()
     return products
-      .filter(p => !isMenuDish(p))
+      .filter(p => !isMenuDish(p) && !isProvision(p))
+      .filter(p => !q || (p.name || '').toLowerCase().includes(q))
+  }, [products, search])
+
+  const provisionItems = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return products
+      .filter(isProvision)
       .filter(p => !q || (p.name || '').toLowerCase().includes(q))
   }, [products, search])
 
   const lowStockDrinks = useMemo(
     () => drinkItems.filter(p => (p.current_stock ?? p.initial_stock ?? 0) <= (p.alert_threshold || 5)).length,
     [drinkItems]
+  )
+
+  const lowStockProvisions = useMemo(
+    () => provisionItems.filter(p => (p.current_stock ?? p.initial_stock ?? 0) <= (p.alert_threshold || 2)).length,
+    [provisionItems]
   )
 
   const persistProduct = async (item: OfflineProduct) => {
@@ -115,6 +150,9 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
           alert_threshold: item.alert_threshold,
           category: item.category,
           unit: item.unit || 'unité',
+          multiplier: item.multiplier || 1,
+          packaging_name: item.packaging_name || '',
+          package_cost: item.package_cost || 0,
           stock_tracked: item.stock_tracked,
           is_unlimited: item.is_unlimited,
         }),
@@ -132,38 +170,97 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     const cleanName = name.trim()
-    const priceNum = Math.max(0, Number(unitPrice) || 0)
-    if (!cleanName || priceNum <= 0 || !shopId) return
+    if (!cleanName || !shopId) return
 
     setIsSaving(true)
     try {
-      const isCarte = section === 'carte'
-      const qtyNum = isCarte ? 0 : Math.max(0, Number(initialStock) || 0)
-      const costNum = isCarte ? 0 : Math.max(0, Number(unitCost) || 0)
+      if (section === 'carte') {
+        const priceNum = Math.max(0, Number(unitPrice) || 0)
+        if (priceNum <= 0) return
+        await persistProduct({
+          id: generateOfflineId(),
+          shop_id: shopId,
+          name: cleanName,
+          unit_price: priceNum,
+          unit_cost: 0,
+          initial_stock: 0,
+          current_stock: 0,
+          alert_threshold: 0,
+          category: 'Carte & Plats',
+          unit: 'unité',
+          stock_tracked: false,
+          is_unlimited: true,
+          created_at: new Date().toISOString(),
+          is_synced: false,
+        })
+        notify(`« ${cleanName} » ajouté à la carte.`)
+      } else if (section === 'boissons') {
+        const priceNum = Math.max(0, Number(unitPrice) || 0)
+        if (priceNum <= 0) return
 
-      const newItem: OfflineProduct = {
-        id: generateOfflineId(),
-        shop_id: shopId,
-        name: cleanName,
-        unit_price: priceNum,
-        unit_cost: costNum,
-        initial_stock: qtyNum,
-        current_stock: qtyNum,
-        alert_threshold: isCarte ? 0 : 5,
-        category: isCarte ? 'Carte & Plats' : 'Boissons',
-        unit: 'unité',
-        stock_tracked: !isCarte,
-        is_unlimited: isCarte,
-        created_at: new Date().toISOString(),
-        is_synced: false,
+        const mult = buyByPack ? Math.max(1, Number(unitsPerPack) || 12) : 1
+        const totalUnits = buyByPack
+          ? Math.max(0, Number(packCount) || 1) * mult
+          : Math.max(0, Number(initialStock) || 0)
+        const pkgCostNum = buyByPack ? Math.max(0, Number(packCost) || 0) : 0
+        const computedUnitCost = buyByPack
+          ? (pkgCostNum > 0 ? Math.round(pkgCostNum / mult) : 0)
+          : Math.max(0, Number(unitCost) || 0)
+
+        await persistProduct({
+          id: generateOfflineId(),
+          shop_id: shopId,
+          name: cleanName,
+          unit_price: priceNum,
+          unit_cost: computedUnitCost,
+          initial_stock: totalUnits,
+          current_stock: totalUnits,
+          alert_threshold: Math.max(4, Math.round(mult / 2)),
+          category: 'Boissons',
+          unit: 'bouteille',
+          multiplier: mult,
+          packaging_name: buyByPack ? packLabel : '',
+          package_cost: pkgCostNum,
+          stock_tracked: true,
+          is_unlimited: false,
+          created_at: new Date().toISOString(),
+          is_synced: false,
+        })
+        notify(
+          buyByPack
+            ? `« ${cleanName} » ajouté (${totalUnits} bouteilles • ${packCount} ${packLabel.toLowerCase()}(s)).`
+            : `« ${cleanName} » ajouté au stock frigo.`
+        )
+      } else {
+        // Provisions cuisine (œufs, spaghetti, viande, lait, huile...)
+        const qtyNum = Math.max(0, Number(initialStock) || 0)
+        const costNum = Math.max(0, Number(unitCost) || 0)
+        const alertNum = Math.max(1, Number(provisionAlert) || 2)
+
+        await persistProduct({
+          id: generateOfflineId(),
+          shop_id: shopId,
+          name: cleanName,
+          unit_price: 0,
+          unit_cost: costNum,
+          initial_stock: qtyNum,
+          current_stock: qtyNum,
+          alert_threshold: alertNum,
+          category: 'Provisions Cuisine',
+          unit: provisionUnit || 'unité',
+          stock_tracked: true,
+          is_unlimited: false,
+          created_at: new Date().toISOString(),
+          is_synced: false,
+        })
+        notify(`« ${cleanName} » (${qtyNum} ${provisionUnit}) ajouté aux provisions cuisine.`)
       }
 
-      await persistProduct(newItem)
       setName('')
       setUnitPrice('')
       setUnitCost('')
       setInitialStock('')
-      notify(isCarte ? `« ${cleanName} » ajouté à la carte.` : `« ${cleanName} » ajouté au stock frigo.`)
+      setPackCost('')
     } finally {
       setIsSaving(false)
     }
@@ -201,6 +298,38 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     }
   }
 
+  const handleSeedStarterProvisions = async () => {
+    if (!shopId || isSaving) return
+    setIsSaving(true)
+    try {
+      const existingNames = new Set(products.map(p => (p.name || '').trim().toLowerCase()))
+      let added = 0
+      for (const item of STARTER_PROVISIONS) {
+        if (existingNames.has(item.name.toLowerCase())) continue
+        await persistProduct({
+          id: generateOfflineId(),
+          shop_id: shopId,
+          name: item.name,
+          unit_price: 0,
+          unit_cost: item.cost,
+          initial_stock: item.qty,
+          current_stock: item.qty,
+          alert_threshold: item.alert,
+          category: 'Provisions Cuisine',
+          unit: item.unit,
+          stock_tracked: true,
+          is_unlimited: false,
+          created_at: new Date().toISOString(),
+          is_synced: false,
+        })
+        added++
+      }
+      notify(added > 0 ? `${added} provisions cuisine pré-remplies.` : 'Les provisions types sont déjà présentes.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   const handleDelete = async (item: OfflineProduct) => {
     deleteOfflineProduct(shopId, item.id)
     setProducts(prev => prev.filter(p => p.id !== item.id))
@@ -215,7 +344,7 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     notify(`« ${item.name} » retiré.`)
   }
 
-  const handleQuickStockDelta = async (item: OfflineProduct, delta: number) => {
+  const handleQuickStockDelta = async (item: OfflineProduct, delta: number, label?: string) => {
     const nextQty = Math.max(0, (item.current_stock ?? item.initial_stock ?? 0) + delta)
     const updated: OfflineProduct = {
       ...item,
@@ -236,53 +365,72 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
           quantity: Math.abs(delta),
           type: delta >= 0 ? 'in' : 'out',
           reason: 'inventory_correction',
-          notes: 'Ajustement rapide frigo cafétéria',
+          notes: label || 'Ajustement rapide cafétéria',
         }),
       })
     } catch {}
   }
 
+  const computedPreviewQty = Math.max(0, Number(packCount) || 0) * Math.max(1, Number(unitsPerPack) || 1)
+  const computedPreviewUnitCost =
+    Number(packCost) > 0 && Number(unitsPerPack) > 0
+      ? Math.round(Number(packCost) / Number(unitsPerPack))
+      : 0
+
   return (
     <div className="p-3 sm:p-5 bg-[#faf5e8] min-h-full space-y-4 font-sans text-stone-900 pb-10">
-      {/* Entête & Sélecteur Carte vs Boissons */}
-      <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Entête & 3 Sous-onglets : Carte / Boissons / Provisions */}
+      <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-semibold text-amber-950 font-mono flex items-center gap-2">
             <Coffee className="w-5 h-5 text-emerald-800" strokeWidth={1.75} />
-            <span>Menu &amp; Boissons (Cafétéria / Resto)</span>
+            <span>Menu, Boissons &amp; Provisions (Cafétéria / Resto)</span>
           </h2>
           <p className="text-xs text-stone-500 mt-0.5">
-            Plats préparés sans stock négatif d&apos;un côté, boissons au frigo suivies de l&apos;autre.
+            Plats sans stock négatif • Boissons par carton/pack au frigo • Réserve provisions cuisine (œufs, spaghetti, viande…)
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-amber-100/80 p-1 rounded-xl border border-amber-300 font-mono text-xs self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-amber-100/80 p-1 rounded-xl border border-amber-300 font-mono text-xs flex-wrap">
           <button
             type="button"
             onClick={() => setSection('carte')}
             className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.97] ${
-              section === 'carte'
-                ? 'bg-[#064e3b] text-[#f59e0b] shadow-xs'
-                : 'text-amber-950 hover:bg-amber-200/70'
+              section === 'carte' ? 'bg-[#064e3b] text-[#f59e0b] shadow-xs' : 'text-amber-950 hover:bg-amber-200/70'
             }`}
           >
             <Coffee className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>La Carte ({carteItems.length})</span>
           </button>
+
           <button
             type="button"
             onClick={() => setSection('boissons')}
             className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.97] ${
-              section === 'boissons'
-                ? 'bg-[#064e3b] text-[#f59e0b] shadow-xs'
-                : 'text-amber-950 hover:bg-amber-200/70'
+              section === 'boissons' ? 'bg-[#064e3b] text-[#f59e0b] shadow-xs' : 'text-amber-950 hover:bg-amber-200/70'
             }`}
           >
             <CupSoda className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Boissons &amp; Frigo ({drinkItems.length})</span>
+            <span>Boissons ({drinkItems.length})</span>
             {lowStockDrinks > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
                 {lowStockDrinks}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('provisions')}
+            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.97] ${
+              section === 'provisions' ? 'bg-[#064e3b] text-[#f59e0b] shadow-xs' : 'text-amber-950 hover:bg-amber-200/70'
+            }`}
+          >
+            <CookingPot className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span>Provisions ({provisionItems.length})</span>
+            {lowStockProvisions > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                {lowStockProvisions}
               </span>
             )}
           </button>
@@ -296,81 +444,259 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
         </div>
       )}
 
-      {/* Formulaire d'ajout adapté à la section */}
+      {/* Formulaire d'ajout selon la section */}
       {!isEmployee && (
-        <form
-          onSubmit={handleAdd}
-          className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs space-y-3"
-        >
+        <form onSubmit={handleAdd} className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-mono font-bold uppercase text-amber-950">
               {section === 'carte'
                 ? 'Ajouter un plat ou café à la carte (sans stock)'
-                : 'Ajouter une boisson au frigo (stock suivi)'}
+                : section === 'boissons'
+                ? 'Ajouter une boisson (achat par carton/pack ou à l’unité)'
+                : 'Ajouter une provision en réserve cuisine (œufs, spaghetti, viande…)'}
             </span>
+
             {section === 'carte' && carteItems.length === 0 && (
               <button
                 type="button"
                 onClick={handleSeedStarterMenu}
                 disabled={isSaving}
-                className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer active:scale-[0.97] transition-colors"
+                className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.75} />
                 <span>Pré-remplir carte Cafétéria type</span>
               </button>
             )}
-          </div>
 
-          <div className={`grid gap-2.5 ${section === 'carte' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-5'}`}>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={section === 'carte' ? 'ex: Café au lait, Pain omelette...' : 'ex: Eau Possotomè, Jus Youki...'}
-              className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
-              required
-            />
-
-            {section === 'boissons' && (
-              <>
-                <input
-                  type="number"
-                  min={0}
-                  value={initialStock}
-                  onChange={(e) => setInitialStock(e.target.value)}
-                  placeholder="Qté au frigo"
-                  className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-mono font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  value={unitCost}
-                  onChange={(e) => setUnitCost(e.target.value)}
-                  placeholder="Prix achat (F)"
-                  className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-mono font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
-                />
-              </>
+            {section === 'provisions' && provisionItems.length === 0 && (
+              <button
+                type="button"
+                onClick={handleSeedStarterProvisions}
+                disabled={isSaving}
+                className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.75} />
+                <span>Pré-remplir provisions cuisine (Œufs, Spaghetti, Viande…)</span>
+              </button>
             )}
 
-            <input
-              type="number"
-              min={1}
-              value={unitPrice}
-              onChange={(e) => setUnitPrice(e.target.value)}
-              placeholder="Prix de vente (F)"
-              className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-mono font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
-              required
-            />
-
-            <button
-              type="submit"
-              disabled={isSaving || !name.trim() || !unitPrice}
-              className="px-4 py-2 bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-colors disabled:opacity-50"
-            >
-              <Plus className="w-4 h-4" strokeWidth={2} />
-              <span>Ajouter</span>
-            </button>
+            {section === 'boissons' && (
+              <div className="flex items-center gap-1 bg-stone-100 p-0.5 rounded-lg border border-stone-200 text-[11px] font-mono">
+                <button
+                  type="button"
+                  onClick={() => setBuyByPack(true)}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                    buyByPack ? 'bg-[#064e3b] text-white' : 'text-stone-600'
+                  }`}
+                >
+                  Par Carton / Pack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBuyByPack(false)}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                    !buyByPack ? 'bg-[#064e3b] text-white' : 'text-stone-600'
+                  }`}
+                >
+                  À l&apos;unité
+                </button>
+              </div>
+            )}
           </div>
+
+          {section === 'carte' && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="ex: Café au lait, Pain omelette, Spaghetti..."
+                className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
+                required
+              />
+              <input
+                type="number"
+                min={1}
+                value={unitPrice}
+                onChange={(e) => setUnitPrice(e.target.value)}
+                placeholder="Prix de vente (F)"
+                className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-mono font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
+                required
+              />
+              <button
+                type="submit"
+                disabled={isSaving || !name.trim() || !unitPrice}
+                className="px-4 py-2 bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" strokeWidth={2} />
+                <span>Ajouter à la carte</span>
+              </button>
+            </div>
+          )}
+
+          {section === 'boissons' && (
+            <div className="space-y-2.5">
+              <div className={`grid gap-2.5 ${buyByPack ? 'grid-cols-1 sm:grid-cols-6' : 'grid-cols-1 sm:grid-cols-5'}`}>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="ex: Eau Possotomè, Youki..."
+                  className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-semibold text-stone-900 focus:outline-none focus:border-amber-500"
+                  required
+                />
+
+                {buyByPack ? (
+                  <>
+                    <select
+                      value={packLabel}
+                      onChange={(e) => setPackLabel(e.target.value)}
+                      className="px-2.5 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900 cursor-pointer"
+                    >
+                      <option value="Pack">Pack</option>
+                      <option value="Carton">Carton</option>
+                      <option value="Casier">Casier</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      value={packCount}
+                      onChange={(e) => setPackCount(e.target.value)}
+                      placeholder="Nb cartons/packs"
+                      className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                      title="Nombre de cartons/packs"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={unitsPerPack}
+                      onChange={(e) => setUnitsPerPack(e.target.value)}
+                      placeholder="Btles / carton (ex: 12)"
+                      className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                      title="Nombre de bouteilles par carton/pack"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={packCost}
+                      onChange={(e) => setPackCost(e.target.value)}
+                      placeholder="Prix 1 carton (F)"
+                      className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      min={0}
+                      value={initialStock}
+                      onChange={(e) => setInitialStock(e.target.value)}
+                      placeholder="Qté au frigo"
+                      className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={unitCost}
+                      onChange={(e) => setUnitCost(e.target.value)}
+                      placeholder="Prix achat (F)"
+                      className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                    />
+                  </>
+                )}
+
+                <input
+                  type="number"
+                  min={1}
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                  placeholder="Vente 1 btle (F)"
+                  className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                {buyByPack ? (
+                  <span className="text-[11px] font-mono text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                    = <strong>{computedPreviewQty} bouteilles</strong> au frigo
+                    {computedPreviewUnitCost > 0 && ` • Coût revient : ${formatPrice(computedPreviewUnitCost)} / btle`}
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-mono text-stone-500">Suivi unitaire direct au frigo</span>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSaving || !name.trim() || !unitPrice}
+                  className="px-4 py-2 bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-50"
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2} />
+                  <span>Ajouter au frigo</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {section === 'provisions' && (
+            <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5">
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="ex: Œufs, Spaghetti, Viande..."
+                className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs sm:text-sm font-semibold text-stone-900"
+                required
+              />
+              <input
+                type="number"
+                min={0}
+                value={initialStock}
+                onChange={(e) => setInitialStock(e.target.value)}
+                placeholder="Qté en réserve"
+                className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                required
+              />
+              <select
+                value={provisionUnit}
+                onChange={(e) => setProvisionUnit(e.target.value)}
+                className="px-2.5 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900 cursor-pointer"
+              >
+                <option value="plateau">plateau(x)</option>
+                <option value="paquet">paquet(s)</option>
+                <option value="kg">kg</option>
+                <option value="boîte">boîte(s)</option>
+                <option value="litre">litre(s)</option>
+                <option value="sac">sac(s)</option>
+                <option value="carton">carton(s)</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                value={unitCost}
+                onChange={(e) => setUnitCost(e.target.value)}
+                placeholder="Coût unitaire (F)"
+                className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+              />
+              <input
+                type="number"
+                min={1}
+                value={provisionAlert}
+                onChange={(e) => setProvisionAlert(e.target.value)}
+                placeholder="Alerte min"
+                className="px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl text-xs font-mono font-semibold text-stone-900"
+                title="Seuil d'alerte pour racheter"
+              />
+              <button
+                type="submit"
+                disabled={isSaving || !name.trim() || initialStock === ''}
+                className="px-4 py-2 bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" strokeWidth={2} />
+                <span>Ajouter</span>
+              </button>
+            </div>
+          )}
         </form>
       )}
 
@@ -381,13 +707,19 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={section === 'carte' ? 'Rechercher un plat ou café...' : 'Rechercher une boisson au frigo...'}
+          placeholder={
+            section === 'carte'
+              ? 'Rechercher un plat ou café...'
+              : section === 'boissons'
+              ? 'Rechercher une boisson au frigo...'
+              : 'Rechercher une provision cuisine (œufs, spaghetti, viande)...'
+          }
           className="w-full pl-10 pr-4 py-2.5 bg-white border border-amber-300/80 rounded-xl text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-amber-500"
         />
       </div>
 
-      {/* Liste des articles */}
-      {section === 'carte' ? (
+      {/* SECTION 1 : LA CARTE */}
+      {section === 'carte' && (
         carteItems.length === 0 ? (
           <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-2">
             <Coffee className="w-8 h-8 text-amber-700/60 mx-auto" strokeWidth={1.5} />
@@ -428,80 +760,181 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
             ))}
           </div>
         )
-      ) : drinkItems.length === 0 ? (
-        <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-2">
-          <CupSoda className="w-8 h-8 text-emerald-700/60 mx-auto" strokeWidth={1.5} />
-          <p className="text-sm font-semibold text-stone-800">Aucune boisson suivie au frigo</p>
-          <p className="text-xs text-stone-500">
-            Ajoutez vos bouteilles et canettes (Eau, Jus, Soda, Bière) pour suivre les quantités restantes au comptoir.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {drinkItems.map((item) => {
-            const qty = item.current_stock ?? item.initial_stock ?? 0
-            const isLow = qty <= (item.alert_threshold || 5)
-            return (
-              <div
-                key={item.id}
-                className={`rounded-xl p-3.5 border flex items-center justify-between gap-3 shadow-2xs ${
-                  isLow ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-amber-200'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm text-stone-900 truncate flex items-center gap-1.5">
-                    <span>{item.name}</span>
-                    {isLow && <AlertTriangle className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />}
-                  </div>
-                  <div className="text-[11px] font-mono text-stone-600 mt-0.5 tabular-nums">
-                    Vente : <strong className="text-emerald-900">{formatPrice(item.unit_price)}</strong>
-                    {item.unit_cost > 0 && ` • Achat : ${formatPrice(item.unit_cost)}`}
-                  </div>
-                </div>
+      )}
 
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                  {!isEmployee && (
-                    <button
-                      type="button"
-                      onClick={() => handleQuickStockDelta(item, -1)}
-                      className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-mono font-bold text-sm cursor-pointer active:scale-[0.95]"
-                      title="Retirer 1"
+      {/* SECTION 2 : BOISSONS & FRIGO (avec boutons +1 Pack / Carton) */}
+      {section === 'boissons' && (
+        drinkItems.length === 0 ? (
+          <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-2">
+            <CupSoda className="w-8 h-8 text-emerald-700/60 mx-auto" strokeWidth={1.5} />
+            <p className="text-sm font-semibold text-stone-800">Aucune boisson suivie au frigo</p>
+            <p className="text-xs text-stone-500">
+              Ajoutez vos cartons/packs de boissons (Eau, Jus, Soda, Bière) — les bouteilles sont comptées automatiquement.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {drinkItems.map((item) => {
+              const qty = item.current_stock ?? item.initial_stock ?? 0
+              const isLow = qty <= (item.alert_threshold || 5)
+              const mult = Number(item.multiplier || 1)
+              const pkgName = item.packaging_name || 'Pack'
+              const fullPacks = mult > 1 ? Math.floor(qty / mult) : 0
+              const looseUnits = mult > 1 ? qty % mult : qty
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-xl p-3.5 border flex flex-col gap-2.5 shadow-2xs ${
+                    isLow ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-amber-200'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-stone-900 truncate flex items-center gap-1.5">
+                        <span>{item.name}</span>
+                        {isLow && <AlertTriangle className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />}
+                      </div>
+                      <div className="text-[11px] font-mono text-stone-600 mt-0.5 tabular-nums">
+                        Vente : <strong className="text-emerald-900">{formatPrice(item.unit_price)}</strong>
+                        {item.unit_cost > 0 && ` • Achat : ${formatPrice(item.unit_cost)}`}
+                        {mult > 1 && ` • ${pkgName} de ${mult}`}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold tabular-nums flex-shrink-0 ${
+                        isLow ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+                      }`}
                     >
-                      −
-                    </button>
-                  )}
-                  <span
-                    className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold tabular-nums ${
-                      isLow ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-900 border border-emerald-200'
-                    }`}
-                  >
-                    {qty} en stock
-                  </span>
+                      {qty} btles{mult > 1 ? ` (${fullPacks} ${pkgName.toLowerCase()}${fullPacks > 1 ? 's' : ''}${looseUnits > 0 ? ` + ${looseUnits}` : ''})` : ''}
+                    </span>
+                  </div>
+
                   {!isEmployee && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickStockDelta(item, 1)}
-                        className="w-7 h-7 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-mono font-bold text-sm cursor-pointer active:scale-[0.95]"
-                        title="Ajouter 1"
-                      >
-                        +
-                      </button>
+                    <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-stone-200/70 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleQuickStockDelta(item, -1, 'Sortie 1 bouteille')}
+                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-mono font-bold text-xs cursor-pointer active:scale-[0.95]"
+                        >
+                          −1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickStockDelta(item, 1, 'Ajout 1 bouteille')}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-mono font-bold text-xs cursor-pointer active:scale-[0.95]"
+                        >
+                          +1
+                        </button>
+                        {mult > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickStockDelta(item, mult, `Réappro +1 ${pkgName} (${mult} btles)`)}
+                            className="px-2.5 py-1 rounded-lg bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] font-mono font-semibold text-xs flex items-center gap-1 cursor-pointer active:scale-[0.95]"
+                          >
+                            <Package className="w-3 h-3" />
+                            <span>+1 {pkgName} ({mult})</span>
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => handleDelete(item)}
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer active:scale-[0.97]"
+                        className="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
                         title="Supprimer"
                       >
                         <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                       </button>
-                    </>
+                    </div>
                   )}
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )
+      )}
+
+      {/* SECTION 3 : PROVISIONS CUISINE (Œufs, Spaghetti, Viande, Lait, Huile...) */}
+      {section === 'provisions' && (
+        provisionItems.length === 0 ? (
+          <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-2">
+            <CookingPot className="w-8 h-8 text-amber-700/60 mx-auto" strokeWidth={1.5} />
+            <p className="text-sm font-semibold text-stone-800">Aucune provision cuisine enregistrée</p>
+            <p className="text-xs text-stone-500">
+              Suivez vos réserves d&apos;œufs (plateaux), spaghetti (paquets), viande (kg), lait et huile pour contrôler la cuisine et anticiper le marché.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {provisionItems.map((item) => {
+              const qty = item.current_stock ?? item.initial_stock ?? 0
+              const unit = item.unit || 'unité'
+              const isLow = qty <= (item.alert_threshold || 2)
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-xl p-3.5 border flex items-center justify-between gap-3 shadow-2xs ${
+                    isLow ? 'bg-rose-50/75 border-rose-300' : 'bg-white border-amber-200'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-stone-900 truncate flex items-center gap-1.5">
+                      <span>{item.name}</span>
+                      {isLow && (
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                          À racheter
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-mono text-stone-600 mt-0.5 tabular-nums">
+                      Réserve cuisine{item.unit_cost > 0 ? ` • ${formatPrice(item.unit_cost)} / ${unit}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    {!isEmployee && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStockDelta(item, -1, `Sortie cuisine : 1 ${unit} ${item.name}`)}
+                        className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-mono font-bold text-xs cursor-pointer active:scale-[0.95]"
+                        title={`Sortir 1 ${unit} pour la cuisine`}
+                      >
+                        −1
+                      </button>
+                    )}
+                    <span
+                      className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold tabular-nums ${
+                        isLow ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+                      }`}
+                    >
+                      {qty} {unit}
+                    </span>
+                    {!isEmployee && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickStockDelta(item, 1, `Entrée marché : +1 ${unit} ${item.name}`)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-mono font-bold text-xs cursor-pointer active:scale-[0.95]"
+                          title={`Ajouter 1 ${unit} au stock`}
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item)}
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Supprimer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
       )}
     </div>
   )
