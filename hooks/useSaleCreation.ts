@@ -281,12 +281,20 @@ export function useSaleCreation({
           return pName === lookup || lookup.includes(pName)
         })
         if (stockItem) {
-          const currentStock = stockItem.current_stock ?? stockItem.initial_stock ?? 0
-          const neededPieces = art.pieces_count || art.quantity || 1
-          if (currentStock <= 0) {
-            warnings.push(`⚠️ Le produit "${stockItem.name}" est déjà en rupture de stock (0).`)
-          } else if (currentStock - neededPieces <= 0) {
-            warnings.push(`⚠️ Attention : Le stock de "${stockItem.name}" est maintenant épuisé.`)
+          const cat = (stockItem.category || '').toLowerCase()
+          const isUntracked =
+            stockItem.stock_tracked === false ||
+            stockItem.is_unlimited === true ||
+            cat.includes('carte') ||
+            cat.includes('plat')
+          if (!isUntracked) {
+            const currentStock = stockItem.current_stock ?? stockItem.initial_stock ?? 0
+            const neededPieces = art.pieces_count || art.quantity || 1
+            if (currentStock <= 0) {
+              warnings.push(`⚠️ Le produit "${stockItem.name}" est déjà en rupture de stock (0).`)
+            } else if (currentStock - neededPieces <= 0) {
+              warnings.push(`⚠️ Attention : Le stock de "${stockItem.name}" est maintenant épuisé.`)
+            }
           }
         }
       }
