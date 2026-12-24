@@ -1259,6 +1259,7 @@ export default function JournalPage() {
                   <CafeteriaMenuManager
                     shopId={shopManager.shopId}
                     isEmployee={isEmployeeRole(effectiveRole)}
+                    onRefreshJournal={journalData.reloadData}
                   />
                 ) : (
                   <StockManager 

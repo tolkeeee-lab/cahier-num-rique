@@ -8,18 +8,24 @@ import {
   deleteOfflineProduct,
   replaceOfflineProducts,
   markProductAsSynced,
+  saveOfflineSale,
+  markAsSynced,
   generateOfflineId,
   OfflineProduct,
+  OfflineSale,
 } from '@/lib/offlineDb'
+import { getTodayDateString } from '@/lib/dateUtils'
 import { broadcastInstantSync } from '@/lib/realtimeSync'
 import { formatPrice, getItemPurchaseValue } from '@/components/stock/stockUtils'
 
 interface CafeteriaMenuManagerProps {
   shopId: string
   isEmployee?: boolean
+  onRefreshJournal?: () => void
 }
 
 type CafeteriaSection = 'carte' | 'boissons' | 'provisions'
+type FinancialMode = 'existing' | 'cash' | 'credit'
 
 const STARTER_MENU: Array<{ name: string; price: number }> = [
   { name: 'Café noir', price: 200 },
@@ -37,12 +43,16 @@ const STARTER_PROVISIONS: Array<{ name: string; unit: string; qty: number; cost:
   { name: 'Huile cuisine', unit: 'litre', qty: 5, cost: 1300, alert: 2 },
 ]
 
-export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMenuManagerProps) {
+export function CafeteriaMenuManager({ shopId, isEmployee = false, onRefreshJournal }: CafeteriaMenuManagerProps) {
   const [section, setSection] = useState<CafeteriaSection>('carte')
   const [products, setProducts] = useState<OfflineProduct[]>([])
   const [search, setSearch] = useState('')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+
+  // Impact financier à l'ajout / réapprovisionnement (Boissons & Provisions)
+  const [financialMode, setFinancialMode] = useState<FinancialMode>('existing')
+  const [supplierName, setSupplierName] = useState('')
 
   // Champs communs
   const [name, setName] = useState('')
@@ -180,6 +190,85 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     return Math.round(total)
   }, [provisionItems])
 
+  const recordFinancialPurchase = async (params: {
+    itemName: string
+    qtyLabel: string
+    amount: number
+    mode: FinancialMode
+    supplier?: string
+  }) => {
+    const { itemName, qtyLabel, amount, mode, supplier } = params
+    if (mode === 'existing' || amount <= 0 || !shopId) return
+
+    const isCredit = mode === 'credit'
+    const cleanSupplier = (supplier || '').trim() || 'Fournisseur'
+    const now = new Date()
+    const timeStr = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: 'Africa/Porto-Novo',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(now)
+    const saleId = generateOfflineId()
+    const notesText = isCredit
+      ? `Achat Crédit Fournisseur (${cleanSupplier}) : ${itemName} (${qtyLabel})`
+      : `Achat Stock Cash : ${itemName} (${qtyLabel})`
+
+    const finSale: OfflineSale = {
+      id: saleId,
+      shop_id: shopId,
+      date: getTodayDateString(),
+      time: timeStr,
+      client: isCredit ? cleanSupplier : 'Fournisseur',
+      articles: [{ name: itemName, quantity: 1, unit_price: amount }],
+      total: amount,
+      paid: isCredit ? 0 : amount,
+      debt: isCredit ? amount : 0,
+      status: isCredit ? 'debt' : 'paid',
+      type: isCredit ? 'purchase_credit' : 'purchase_cash',
+      pen_color: isCredit ? 'purple' : 'green',
+      notes: notesText,
+      category: 'Approvisionnement Cuisine',
+      created_at: now.toISOString(),
+      is_synced: false,
+    }
+
+    saveOfflineSale(shopId, finSale)
+    broadcastInstantSync(shopId, 'sales')
+    onRefreshJournal?.()
+
+    try {
+      const res = await fetch('/api/sales', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-shop-id': shopId },
+        body: JSON.stringify({
+          id: saleId,
+          shop_id: shopId,
+          text: notesText,
+          penColor: finSale.pen_color,
+          date: finSale.date,
+          time: finSale.time,
+          category: finSale.category,
+          overrideData: {
+            total_amount: finSale.total,
+            paid_amount: finSale.paid,
+            debt_amount: finSale.debt,
+            client_name: finSale.client,
+            notes: finSale.notes,
+            status: finSale.status,
+            type: finSale.type,
+            articles: finSale.articles,
+          },
+        }),
+      })
+      if (res.ok) {
+        markAsSynced(shopId, saleId)
+        onRefreshJournal?.()
+      }
+    } catch {
+      // Reste synchronisable hors-ligne
+    }
+  }
+
   const persistProduct = async (item: OfflineProduct) => {
     saveOfflineProduct(shopId, item)
     setProducts(prev => {
@@ -277,10 +366,29 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
           created_at: new Date().toISOString(),
           is_synced: false,
         })
+        const totalPurchaseAmount = buyByPack
+          ? Math.round(pkgCostNum * Math.max(0, Number(packCount) || 1))
+          : Math.round(computedUnitCost * totalUnits)
+
+        await recordFinancialPurchase({
+          itemName: cleanName,
+          qtyLabel: buyByPack ? `${packCount} ${packLabel.toLowerCase()}(s) • ${totalUnits} btles` : `${totalUnits} btles`,
+          amount: totalPurchaseAmount,
+          mode: financialMode,
+          supplier: supplierName,
+        })
+
+        const finSuffix =
+          financialMode === 'cash' && totalPurchaseAmount > 0
+            ? ` • -${formatPrice(totalPurchaseAmount)} déduits de la caisse`
+            : financialMode === 'credit' && totalPurchaseAmount > 0
+            ? ` • +${formatPrice(totalPurchaseAmount)} en dette fournisseur`
+            : ''
+
         notify(
-          buyByPack
-            ? `« ${cleanName} » ajouté (${totalUnits} bouteilles • ${packCount} ${packLabel.toLowerCase()}(s)).`
-            : `« ${cleanName} » ajouté au stock frigo.`
+          (buyByPack
+            ? `« ${cleanName} » ajouté (${totalUnits} btles)`
+            : `« ${cleanName} » ajouté au frigo`) + finSuffix
         )
       } else {
         // Provisions cuisine (spaghetti en carton de 20, œufs, viande, lait, huile...)
@@ -313,10 +421,30 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
           created_at: new Date().toISOString(),
           is_synced: false,
         })
+
+        const totalPurchaseAmount = provisionByPack
+          ? Math.round(pkgCostNum * Math.max(0, Number(provisionPackCount) || 1))
+          : Math.round(computedUnitCost * totalQty)
+
+        await recordFinancialPurchase({
+          itemName: cleanName,
+          qtyLabel: provisionByPack ? `${provisionPackCount} ${provisionPackLabel.toLowerCase()}(s) • ${totalQty} ${provisionUnit}s` : `${totalQty} ${provisionUnit}`,
+          amount: totalPurchaseAmount,
+          mode: financialMode,
+          supplier: supplierName,
+        })
+
+        const finSuffix =
+          financialMode === 'cash' && totalPurchaseAmount > 0
+            ? ` • -${formatPrice(totalPurchaseAmount)} déduits de la caisse`
+            : financialMode === 'credit' && totalPurchaseAmount > 0
+            ? ` • +${formatPrice(totalPurchaseAmount)} en dette fournisseur`
+            : ''
+
         notify(
-          provisionByPack
-            ? `« ${cleanName} » ajouté (${totalQty} ${provisionUnit}s • ${provisionPackCount} ${provisionPackLabel.toLowerCase()}(s)).`
-            : `« ${cleanName} » (${totalQty} ${provisionUnit}) ajouté aux provisions cuisine.`
+          (provisionByPack
+            ? `« ${cleanName} » ajouté (${totalQty} ${provisionUnit}s)`
+            : `« ${cleanName} » (${totalQty} ${provisionUnit}) ajouté`) + finSuffix
         )
       }
 
@@ -409,7 +537,7 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
     notify(`« ${item.name} » retiré.`)
   }
 
-  const handleQuickStockDelta = async (item: OfflineProduct, delta: number, label?: string) => {
+  const handleQuickStockDelta = async (item: OfflineProduct, delta: number, label?: string, deductIfPurchase = false) => {
     const nextQty = Math.max(0, (item.current_stock ?? item.initial_stock ?? 0) + delta)
     const updated: OfflineProduct = {
       ...item,
@@ -434,6 +562,29 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
         }),
       })
     } catch {}
+
+    // Si réapprovisionnement +1 Carton / Pack et mode caisse ou crédit actif → déduction automatique !
+    if (deductIfPurchase && delta > 0 && financialMode !== 'existing') {
+      const mult = Number(item.multiplier || 1)
+      const pkgCost = Number(item.package_cost || 0)
+      const amount = mult > 1 && pkgCost > 0
+        ? Math.round(pkgCost * (delta / mult))
+        : Math.round(Number(item.unit_cost || 0) * delta)
+      if (amount > 0) {
+        await recordFinancialPurchase({
+          itemName: item.name,
+          qtyLabel: label || `+${delta} ${item.unit || 'unités'}`,
+          amount,
+          mode: financialMode,
+          supplier: supplierName,
+        })
+        notify(
+          financialMode === 'cash'
+            ? `+1 ${item.packaging_name || 'Carton'} ${item.name} • -${formatPrice(amount)} déduits de la caisse`
+            : `+1 ${item.packaging_name || 'Carton'} ${item.name} • +${formatPrice(amount)} en dette fournisseur`
+        )
+      }
+    }
   }
 
   const computedPreviewQty = Math.max(0, Number(packCount) || 0) * Math.max(1, Number(unitsPerPack) || 1)
@@ -454,6 +605,17 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
   const provPreviewUnitCost =
     Number(provisionPackCost) > 0 && Number(provisionUnitsPerPack) > 0
       ? Math.round(Number(provisionPackCost) / Number(provisionUnitsPerPack))
+      : 0
+
+  const currentFormPurchaseTotal =
+    section === 'boissons'
+      ? (buyByPack
+          ? Math.round((Number(packCost) || 0) * Math.max(0, Number(packCount) || 0))
+          : Math.round((Number(unitCost) || 0) * Math.max(0, Number(initialStock) || 0)))
+      : section === 'provisions'
+      ? (provisionByPack
+          ? Math.round((Number(provisionPackCost) || 0) * Math.max(0, Number(provisionPackCount) || 0))
+          : Math.round((Number(unitCost) || 0) * Math.max(0, Number(initialStock) || 0)))
       : 0
 
   return (
@@ -872,6 +1034,62 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
               </div>
             </div>
           )}
+
+          {/* Sélecteur Impact Caisse (Boissons & Provisions) */}
+          {(section === 'boissons' || section === 'provisions') && (
+            <div className="pt-2.5 border-t border-amber-200/80 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-mono font-bold text-amber-950 uppercase">
+                  Impact caisse à l&apos;ajout / +1 Carton :
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap font-mono text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setFinancialMode('existing')}
+                    className={`px-2.5 py-1 rounded-lg border font-semibold cursor-pointer active:scale-[0.97] ${
+                      financialMode === 'existing'
+                        ? 'bg-stone-800 text-white border-stone-800'
+                        : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-50'
+                    }`}
+                  >
+                    Déjà en réserve (0 F)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFinancialMode('cash')}
+                    className={`px-2.5 py-1 rounded-lg border font-semibold cursor-pointer active:scale-[0.97] ${
+                      financialMode === 'cash'
+                        ? 'bg-emerald-800 text-white border-emerald-900'
+                        : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-50'
+                    }`}
+                  >
+                    Déduire caisse{currentFormPurchaseTotal > 0 ? ` (-${formatPrice(currentFormPurchaseTotal)})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFinancialMode('credit')}
+                    className={`px-2.5 py-1 rounded-lg border font-semibold cursor-pointer active:scale-[0.97] ${
+                      financialMode === 'credit'
+                        ? 'bg-purple-800 text-white border-purple-900'
+                        : 'bg-white text-purple-900 border-purple-300 hover:bg-purple-50'
+                    }`}
+                  >
+                    Crédit fournisseur
+                  </button>
+                </div>
+              </div>
+
+              {financialMode === 'credit' && (
+                <input
+                  type="text"
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  placeholder="Nom du fournisseur (ex: Grossiste MHF, Boulangerie...)"
+                  className="w-full sm:w-80 px-3 py-1.5 bg-purple-50/60 border border-purple-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-purple-500"
+                />
+              )}
+            </div>
+          )}
         </form>
       )}
 
@@ -1044,7 +1262,7 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
                         {mult > 1 && (
                           <button
                             type="button"
-                            onClick={() => handleQuickStockDelta(item, mult, `Réappro +1 ${pkgName} (${mult} btles)`)}
+                            onClick={() => handleQuickStockDelta(item, mult, `Réappro +1 ${pkgName} (${mult} btles)`, true)}
                             className="px-2.5 py-1 rounded-lg bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] font-mono font-semibold text-xs flex items-center gap-1 cursor-pointer active:scale-[0.95]"
                           >
                             <Package className="w-3 h-3" />
@@ -1153,7 +1371,7 @@ export function CafeteriaMenuManager({ shopId, isEmployee = false }: CafeteriaMe
                           {mult > 1 && (
                             <button
                               type="button"
-                              onClick={() => handleQuickStockDelta(item, mult, `Réappro +1 ${pkgName} (${mult} ${unit}s)`)}
+                              onClick={() => handleQuickStockDelta(item, mult, `Réappro +1 ${pkgName} (${mult} ${unit}s)`, true)}
                               className="px-2.5 py-1 rounded-lg bg-[#064e3b] hover:bg-[#075e47] text-[#f59e0b] font-mono font-semibold text-xs flex items-center gap-1 cursor-pointer active:scale-[0.95]"
                             >
                               <Package className="w-3 h-3" />
