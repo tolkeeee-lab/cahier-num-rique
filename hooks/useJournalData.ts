@@ -202,6 +202,12 @@ export function useJournalData(shopId: string, isOnline: boolean, extraShopIds: 
         setSales(todaysLocal)
         calculateSummary(localClean, todaysLocal)
         setIsLoading(false)
+      } else {
+        // Nouvelle boutique ou boutique sans ventes locales : réinitialiser immédiatement pour éviter d'afficher les chiffres de la boutique précédente
+        setAllSales([])
+        setSales([])
+        calculateSummary([], [])
+        setIsLoading(false)
       }
     } catch {}
 

@@ -442,16 +442,23 @@ export default function JournalPage() {
     }
   }, [isConfigured, shopManager.shopId, mappedUser?.email])
   const { isOnline, pendingCount, syncStatus, setSyncStatus, refreshPendingCount } = useNetworkStatus(shopManager.shopId)
+  // Isolation stricte Multi-Boutiques :
+  // - Ne JAMAIS mélanger les autres boutiques (userShops) dans extraShopIds !
+  // - Seule la boutique principale historique peut inclure l'alias legacy mappedUser.id / mappedUser.shop_id
+  //   pour retrouver d'anciennes écritures pré-multi-boutiques.
   const extraShopIds = useMemo(() => {
     const ids = new Set<string>()
-    if (mappedUser?.id) ids.add(mappedUser.id)
-    if (mappedUser?.shop_id && mappedUser.shop_id !== shopManager.shopId) ids.add(mappedUser.shop_id)
-    // SÉCURITÉ : Ne jamais ajouter les noms publics de boutique (shop_name) dans les canaux Realtime
-    // (shopManager.currentShop?.name exclu des topics Realtime pour éviter l'écoute sur nom public)
-    shopManager.userShops.forEach((s) => {
-      if (s.id && s.id !== shopManager.shopId) ids.add(s.id)
-      // (s.name exclu des topics Realtime)
-    })
+    const primaryShopId = shopManager.userShops[0]?.id || mappedUser?.shop_id || mappedUser?.id
+    const isPrimaryShop =
+      !shopManager.shopId ||
+      shopManager.shopId === primaryShopId ||
+      shopManager.shopId === mappedUser?.id ||
+      shopManager.shopId === mappedUser?.shop_id
+
+    if (isPrimaryShop) {
+      if (mappedUser?.id && mappedUser.id !== shopManager.shopId) ids.add(mappedUser.id)
+      if (mappedUser?.shop_id && mappedUser.shop_id !== shopManager.shopId) ids.add(mappedUser.shop_id)
+    }
     return Array.from(ids)
   }, [mappedUser?.id, mappedUser?.shop_id, shopManager.shopId, shopManager.userShops])
 
