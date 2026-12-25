@@ -16,7 +16,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Loader2
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
+  Lightbulb
 } from 'lucide-react'
 import {
   getOfflineProducts,
@@ -396,6 +399,95 @@ export function ShopAccountingReport({
       .sort((a, b) => b.revenue - a.revenue || b.qty - a.qty)
       .slice(0, 5)
 
+    // ── Moteur de Décisions Concrètes (Aide à la décision instantanée, 100 % hors-ligne) ──
+    const decisions: Array<{
+      level: 'danger' | 'warning' | 'success' | 'info'
+      title: string
+      action: string
+    }> = []
+
+    const topExpense = Object.entries(expenseCategoryMap).sort((a, b) => b[1] - a[1])[0]
+
+    if (totalSalesCa === 0 && filteredSales.length === 0) {
+      decisions.push({
+        level: 'info',
+        title: 'Aucune opération sur cette période',
+        action: 'Note tes ventes et dépenses du jour dans Mon Cahier : le diagnostic se mettra à jour automatiquement.',
+      })
+    } else {
+      // 1. Santé du bénéfice
+      if (realProfit < 0) {
+        decisions.push({
+          level: 'danger',
+          title: `Perte nette de ${formatPrice(Math.abs(realProfit))}`,
+          action: topExpense
+            ? `Tes sorties dépassent tes ventes. Poste n°1 à surveiller : « ${topExpense[0]} » (${formatPrice(topExpense[1])}).`
+            : 'Tes sorties dépassent tes ventes : réduis les charges ou ajuste tes prix de vente.',
+        })
+      } else if (totalSalesCa > 0 && profitMarginPercent < 12) {
+        decisions.push({
+          level: 'warning',
+          title: `Marge nette serrée (${profitMarginPercent}%)`,
+          action: topExpense
+            ? `Tu vends bien, mais il reste peu de bénéfice. Contrôle « ${topExpense[0]} » (${formatPrice(topExpense[1])}) et négocie tes prix fournisseurs.`
+            : 'Tu vends bien, mais il reste peu de bénéfice : surveille les petites dépenses quotidiennes.',
+        })
+      } else if (realProfit > 0) {
+        const safeReserve = Math.round(realProfit * 0.3)
+        decisions.push({
+          level: 'success',
+          title: `Boutique rentable (+${formatPrice(realProfit)} • ${profitMarginPercent}% de marge)`,
+          action: `Mets au moins ${formatPrice(safeReserve)} (30%) de côté pour sécuriser ton stock avant tout prélèvement.`,
+        })
+      }
+
+      // 2. Alerte prélèvements du patron > bénéfice
+      if (ownerWithdrawals > 0 && ownerWithdrawals > Math.max(0, realProfit)) {
+        decisions.push({
+          level: 'danger',
+          title: `Prélèvements (${formatPrice(ownerWithdrawals)}) supérieurs au bénéfice`,
+          action: 'Tu puises dans ton capital stock. Limite tes retraits personnels pour éviter de vider tes rayons.',
+        })
+      }
+
+      // 3. Crédits clients qui dorment dehors
+      if (allTimeUnpaidDebts > 0 && (totalSalesCa === 0 || allTimeUnpaidDebts >= totalSalesCa * 0.2)) {
+        decisions.push({
+          level: 'warning',
+          title: `${formatPrice(allTimeUnpaidDebts)} dorment en crédits clients`,
+          action: 'Ouvre le Livre des Dettes et envoie une relance WhatsApp aux plus gros comptes dès aujourd’hui.',
+        })
+      }
+
+      // 4. Écart de caisse en Clôture Z
+      if (totalCashDifference < 0) {
+        decisions.push({
+          level: 'danger',
+          title: `Manquant de ${formatPrice(Math.abs(totalCashDifference))} sur ${closingsCount} clôture${closingsCount > 1 ? 's' : ''} Z`,
+          action: 'Fais un point de comptage caisse avec ton équipe avant la prochaine ouverture.',
+        })
+      }
+
+      // 5. Contrôle marmite cafétéria
+      if (isResto && kitchenFoodCostRatio > 45) {
+        decisions.push({
+          level: 'warning',
+          title: `Coût ingrédients élevé (${kitchenFoodCostRatio}% des ventes)`,
+          action: 'Objectif conseillé ≤ 45% : vérifie les portions servies et les pertes en cuisine.',
+        })
+      }
+
+      // 6. Produit locomotive
+      if (topProducts.length > 0 && decisions.length < 4) {
+        const star = topProducts[0]
+        decisions.push({
+          level: 'info',
+          title: `Produit star : ${star.name} (${formatPrice(star.revenue)})`,
+          action: `${star.qty} vendu${star.qty > 1 ? 's' : ''} sur la période — garde toujours du stock d'avance pour ne jamais rater une vente.`,
+        })
+      }
+    }
+
     return {
       totalSalesCa,
       totalCashReceived,
@@ -408,6 +500,7 @@ export function ShopAccountingReport({
       closingsCount,
       totalCashDifference,
       topProducts,
+      decisions,
       totalAllExpenses: totalStockPurchases + totalGeneralExpenses,
       costOfGoodsSold,
       trackedSalesCa,
@@ -725,6 +818,51 @@ export function ShopAccountingReport({
           </div>
         </div>
       </div>
+
+      {/* ── 2a. Diagnostic & Décisions à Prendre (Assistant Patron) ── */}
+      {accounting.decisions.length > 0 && (
+        <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-amber-200/80 pb-2">
+            <div className="flex items-center gap-2 text-[#064e3b] font-bold font-mono text-xs sm:text-sm uppercase tracking-wide">
+              <Lightbulb className="w-4 h-4 text-amber-600" strokeWidth={2} />
+              <span>Décisions recommandées ({activePeriodLabel})</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {accounting.decisions.slice(0, 4).map((d, idx) => {
+              const style =
+                d.level === 'danger'
+                  ? 'bg-rose-50/90 border-rose-200 text-rose-950'
+                  : d.level === 'warning'
+                  ? 'bg-amber-50/90 border-amber-200 text-amber-950'
+                  : d.level === 'success'
+                  ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+                  : 'bg-stone-50 border-stone-200 text-stone-900'
+              return (
+                <div key={idx} className={`rounded-xl border p-3 flex items-start gap-2.5 ${style}`}>
+                  <span className="mt-0.5 flex-shrink-0">
+                    {d.level === 'danger' || d.level === 'warning' ? (
+                      <AlertTriangle
+                        className={`w-4 h-4 ${d.level === 'danger' ? 'text-rose-700' : 'text-amber-700'}`}
+                        strokeWidth={2}
+                      />
+                    ) : d.level === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700" strokeWidth={2} />
+                    ) : (
+                      <Lightbulb className="w-4 h-4 text-[#064e3b]" strokeWidth={2} />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold leading-snug">{d.title}</div>
+                    <p className="text-[11px] opacity-85 mt-0.5 leading-relaxed">{d.action}</p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── 2b. Contrôle Cuisine (Mode Cafétéria / Resto uniquement) : Ingrédients sortis vs Recettes ── */}
       {isResto && (
