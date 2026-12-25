@@ -79,9 +79,9 @@ export async function generateReceiptPngBlob(input: VisualReceiptInput): Promise
   const cardW = W - pad * 2
   const itemRowH = 56
   const itemsHeight = Math.max(1, input.items.length) * itemRowH
-  const extraDebt = input.debt && input.debt > 0 ? 54 : 0
-  const extraConfirmed = input.confirmedBy ? 74 : 0
-  const cardH = 590 + itemsHeight + extraDebt + extraConfirmed
+  const extraDebt = input.debt && input.debt > 0 ? 60 : 0
+  const extraConfirmed = input.confirmedBy ? 76 : 0
+  const cardH = 648 + itemsHeight + extraDebt + extraConfirmed
   const H = cardH + pad * 2
 
   const canvas = document.createElement('canvas')
@@ -110,7 +110,7 @@ export async function generateReceiptPngBlob(input: VisualReceiptInput): Promise
   ctx.clip()
 
   // 3. Entête Cuir Émeraude avec monogramme Or
-  const headerH = 210
+  const headerH = 224
   const grad = ctx.createLinearGradient(cardX, pad, cardX + cardW, pad + headerH)
   grad.addColorStop(0, '#043d2e')
   grad.addColorStop(1, '#065f46')
@@ -121,9 +121,23 @@ export async function generateReceiptPngBlob(input: VisualReceiptInput): Promise
   ctx.fillStyle = '#f59e0b'
   ctx.fillRect(cardX, pad + headerH - 5, cardW, 5)
 
+  // Signature marque Cahier Numérique en haut à droite (badge discret premium)
+  const topBrandText = 'CAHIER NUMÉRIQUE'
+  ctx.font = 'bold 11px monospace'
+  const tbw = ctx.measureText(topBrandText).width + 22
+  roundRect(ctx, cardX + cardW - tbw - 20, pad + 18, tbw, 24, 12)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#fde68a'
+  ctx.fillText(topBrandText, cardX + cardW - tbw / 2 - 20, pad + 34)
+
   // Monogramme circulaire Or
   const cx = W / 2
-  const cy = pad + 54
+  const cy = pad + 58
   ctx.beginPath()
   ctx.arc(cx, cy, 28, 0, Math.PI * 2)
   ctx.fillStyle = '#faf5e8'
@@ -142,26 +156,26 @@ export async function generateReceiptPngBlob(input: VisualReceiptInput): Promise
   // Nom de la boutique (héro)
   ctx.fillStyle = '#ffffff'
   ctx.font = 'bold 34px system-ui, -apple-system, sans-serif'
-  ctx.fillText((input.shopName || 'Ma Boutique').slice(0, 26), cx, pad + 124)
+  ctx.fillText((input.shopName || 'Ma Boutique').slice(0, 26), cx, pad + 128)
 
   // Sous-titre contact / adresse
   const contactLine = [input.shopAddress, input.shopPhone].filter(Boolean).join('  •  ')
   ctx.fillStyle = '#a7f3d0'
   ctx.font = '600 15px monospace'
-  ctx.fillText(contactLine || 'Reçu officiel certifié • Cahier Numérique', cx, pad + 154)
+  ctx.fillText(contactLine || 'Reçu officiel certifié', cx, pad + 158)
 
   // Pilule type de reçu
   const badgeText = (input.title || 'REÇU DE CAISSE').toUpperCase()
   ctx.font = 'bold 13px monospace'
   const bw = Math.min(cardW - 80, ctx.measureText(badgeText).width + 32)
-  roundRect(ctx, cx - bw / 2, pad + 168, bw, 26, 13)
+  roundRect(ctx, cx - bw / 2, pad + 174, bw, 26, 13)
   ctx.fillStyle = 'rgba(245, 158, 11, 0.2)'
   ctx.fill()
   ctx.strokeStyle = '#fbbf24'
   ctx.lineWidth = 1.2
   ctx.stroke()
   ctx.fillStyle = '#fde68a'
-  ctx.fillText(badgeText, cx, pad + 186)
+  ctx.fillText(badgeText, cx, pad + 192)
 
   // 4. Grille Métadonnées 2x2 sur Papier Ivoire doux
   let y = pad + headerH + 26
@@ -327,11 +341,30 @@ export async function generateReceiptPngBlob(input: VisualReceiptInput): Promise
     y += 72
   }
 
-  // Footer
+  // Bandeau Footer Marque Cahier Numérique (visibilité organique sur chaque reçu)
+  const footerH = 74
+  const footerY = pad + cardH - footerH
+  ctx.fillStyle = '#faf5e8'
+  ctx.fillRect(cardX, footerY, cardW, footerH)
+  ctx.fillStyle = '#e7dcc5'
+  ctx.fillRect(cardX, footerY, cardW, 1.5)
+
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#78716c'
-  ctx.font = '600 13px monospace'
-  ctx.fillText('Merci de votre confiance • Document généré par Cahier Numérique', cx, pad + cardH - 26)
+  ctx.fillStyle = '#57534e'
+  ctx.font = '600 13px system-ui, -apple-system, sans-serif'
+  ctx.fillText('Merci de votre confiance', cx, footerY + 24)
+
+  const brandPillText = 'Propulsé et certifié par CAHIER NUMÉRIQUE'
+  ctx.font = 'bold 13px monospace'
+  const bpw = ctx.measureText(brandPillText).width + 34
+  roundRect(ctx, cx - bpw / 2, footerY + 34, bpw, 28, 14)
+  ctx.fillStyle = '#064e3b'
+  ctx.fill()
+  ctx.strokeStyle = '#f59e0b'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+  ctx.fillStyle = '#fde68a'
+  ctx.fillText(brandPillText, cx, footerY + 53)
 
   ctx.restore()
 
