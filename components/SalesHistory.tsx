@@ -66,6 +66,9 @@ interface SalesHistoryProps {
   onSettleDebt?: (saleId: string, amount: number, notes?: string, clientName?: string, isSupplier?: boolean) => Promise<void>
   onError?: (err: string) => void
   shopId?: string
+  shopName?: string
+  shopPhone?: string
+  shopAddress?: string
   isEmployee?: boolean
   showExpenseStats?: boolean
   externalAddingToId?: string | null
@@ -86,6 +89,9 @@ export function SalesHistory({
   onSettleDebt,
   onError,
   shopId = '',
+  shopName = 'Ma Boutique',
+  shopPhone = '',
+  shopAddress = '',
   isEmployee = false,
   onReturnItems,
 }: SalesHistoryProps) {
@@ -687,7 +693,7 @@ export function SalesHistory({
           isOpen={!!activeReceiptSale}
           onClose={() => setActiveReceiptSale(null)}
           sale={activeReceiptSale}
-          shopName="Cahier Numérique"
+          shopName={shopName}
         />
       )}
 
@@ -696,7 +702,9 @@ export function SalesHistory({
           isOpen={!!activeShareSale}
           onClose={() => setActiveShareSale(null)}
           sale={activeShareSale}
-          shopName="Cahier Numérique"
+          shopName={shopName}
+          shopPhone={shopPhone}
+          shopAddress={shopAddress}
         />
       )}
 

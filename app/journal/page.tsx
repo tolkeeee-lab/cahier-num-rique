@@ -1300,6 +1300,9 @@ export default function JournalPage() {
                 <SalesHistory
                   sales={journalData.allSales}
                   shopId={shopManager.shopId}
+                  shopName={shopManager.shopName}
+                  shopPhone={(mappedUser as any)?.user_metadata?.phone || (mappedUser as any)?.phone || (typeof window !== 'undefined' ? localStorage.getItem(`cahier_shop_phone_${shopManager.shopId}`) || '' : '')}
+                  shopAddress={(mappedUser as any)?.user_metadata?.address || (mappedUser as any)?.address || (typeof window !== 'undefined' ? localStorage.getItem(`cahier_shop_address_${shopManager.shopId}`) || '' : '')}
                   onSaleCrossedOut={journalData.crossOutSale}
                   onUpdateSale={async (saleId: string, articles: any[], clientName?: string) => {
                     await journalData.updateSale(saleId, articles, clientName)
