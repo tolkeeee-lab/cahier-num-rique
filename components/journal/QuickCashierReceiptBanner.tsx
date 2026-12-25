@@ -5,6 +5,7 @@ import { CheckCircle2, Share2, Receipt, X, ArrowRight, CornerDownLeft } from 'lu
 import { formatPrice } from '@/lib/penUtils'
 import { audioFeedback } from '@/lib/audioFeedback'
 import { OfflineSale } from '@/lib/offlineDb'
+import { shareOrDownloadReceiptPng } from '@/lib/receiptImageGenerator'
 
 interface QuickCashierReceiptBannerProps {
   sale: OfflineSale | null
@@ -64,50 +65,43 @@ export const QuickCashierReceiptBanner: React.FC<QuickCashierReceiptBannerProps>
     relevantBills.push((Math.ceil(total / 5000) + 1) * 5000)
   }
 
-  const handleOneClickWhatsApp = () => {
+  const handleOneClickWhatsApp = async () => {
     audioFeedback.playPenClick()
     const dateStr = sale.date || new Date().toLocaleDateString('fr-FR')
     const timeStr = sale.time || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
     const clientName = sale.client || 'Client'
     const paid = sale.paid ?? total
     const debt = sale.debt || 0
-    const givenNum = parseFloat(givenAmountStr.replace(/[^\d]/g, '')) || 0
 
-    let articlesText = ''
-    if (sale.articles && sale.articles.length > 0) {
-      articlesText = sale.articles
-        .map(a => `• ${a.quantity}x ${a.name} (${formatPrice(a.unit_price)}) : ${formatPrice(a.quantity * a.unit_price)}`)
-        .join('\n')
-    } else if (sale.notes) {
-      articlesText = `• ${sale.notes}`
-    } else {
-      articlesText = `• Achat comptant : ${formatPrice(total)}`
-    }
+    const visualItems =
+      sale.articles && sale.articles.length > 0
+        ? sale.articles.map((a) => ({
+            label: a.name,
+            qty: a.quantity,
+            unitPrice: a.unit_price,
+            amount: (a.quantity || 1) * (a.unit_price || 0),
+          }))
+        : [{ label: sale.notes || 'Achat comptant', amount: total }]
 
-    const shopHeaderLines = [
-      `🧾 *REÇU DE CAISSE* — ${shopName}`,
-      shopAddress ? `📍 ${shopAddress}` : '',
-      shopPhone ? `📞 ${shopPhone}` : '',
-      `📅 *Date :* ${dateStr} à ${timeStr}`,
-      `👤 *Client :* ${clientName}`,
-    ].filter(Boolean).join('\n')
-
-    const changeLines = givenNum > 0 && changeReturned !== null
-      ? `💵 *Montant remis :* ${formatPrice(givenNum)}\n🤝 *Monnaie rendue :* ${formatPrice(changeReturned)}\n`
-      : ''
-
-    const receiptText = `${shopHeaderLines}
-
-📦 *Articles :*
-${articlesText}
-
-----------------------------
-💰 *TOTAL :* ${formatPrice(total)}
-💵 *Payé :* ${formatPrice(paid)}
-${changeLines}${debt > 0 ? `💳 *Reste à payer (Dette) :* ${formatPrice(debt)}\n` : ''}----------------------------
-🙏 _Merci de votre confiance et à très bientôt !_`
-
-    window.open(`https://wa.me/?text=${encodeURIComponent(receiptText)}`, '_blank')
+    await shareOrDownloadReceiptPng(
+      {
+        title: 'REÇU OFFICIEL DE CAISSE',
+        shopName,
+        shopPhone,
+        shopAddress,
+        dateStr,
+        timeStr,
+        counterpartyLabel: 'Client',
+        counterpartyName: clientName,
+        items: visualItems,
+        total,
+        paid,
+        debt,
+        reference: sale.id ? String(sale.id).slice(0, 8).toUpperCase() : undefined,
+      },
+      `recu-${(clientName || 'client').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`,
+      `Reçu officiel — ${shopName}`
+    )
   }
 
   const handleOpenDetailedModal = () => {

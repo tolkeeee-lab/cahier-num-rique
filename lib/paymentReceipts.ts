@@ -101,7 +101,7 @@ export function buildReceiptUrl(token: string): string {
   return `${origin}/recu/${token}`
 }
 
-export function openReceiptWhatsApp(params: {
+export function buildReceiptWhatsAppUrl(params: {
   token: string
   shopName: string
   counterpartyName: string
@@ -109,7 +109,7 @@ export function openReceiptWhatsApp(params: {
   receiptType: 'supplier_payment' | 'client_payment'
   amountPaid: number
   remainingDebt: number
-}): void {
+}): string {
   const url = buildReceiptUrl(params.token)
   const isSupplier = params.receiptType === 'supplier_payment'
   const remainingText =
@@ -120,10 +120,28 @@ export function openReceiptWhatsApp(params: {
     : `Bonjour ${params.counterpartyName},\n\nMerci pour votre règlement de *${formatPrice(params.amountPaid)}* chez *${params.shopName}* (Reste à payer : *${remainingText}*).\n\nVoici votre reçu officiel (cliquez pour confirmer) :\n${url}`
 
   const targetPhone = params.phone ? normalizeReceiptPhone(params.phone) : ''
-  const waUrl = targetPhone
+  return targetPhone
     ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}`
     : `https://wa.me/?text=${encodeURIComponent(message)}`
-  if (typeof window !== 'undefined') {
-    window.open(waUrl, '_blank')
+}
+
+export function openReceiptWhatsApp(params: {
+  token: string
+  shopName: string
+  counterpartyName: string
+  phone?: string
+  receiptType: 'supplier_payment' | 'client_payment'
+  amountPaid: number
+  remainingDebt: number
+}, preOpenedWindow?: Window | null): void {
+  const waUrl = buildReceiptWhatsAppUrl(params)
+  if (typeof window === 'undefined') return
+  if (preOpenedWindow && !preOpenedWindow.closed) {
+    preOpenedWindow.location.href = waUrl
+  } else {
+    const opened = window.open(waUrl, '_blank')
+    if (!opened) {
+      window.location.href = waUrl
+    }
   }
 }

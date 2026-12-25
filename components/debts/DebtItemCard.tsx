@@ -9,6 +9,7 @@ import {
   createPaymentReceipt,
   openReceiptWhatsApp,
 } from '@/lib/paymentReceipts'
+import { shareOrDownloadReceiptPng } from '@/lib/receiptImageGenerator'
 
 export interface DebtHistoryEntry {
   id: string
@@ -181,29 +182,36 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
     window.open(url, '_blank')
   }
 
-  const handleShareStatementWhatsApp = (e: React.MouseEvent) => {
+  const handleShareStatementWhatsApp = async (e: React.MouseEvent) => {
     e.stopPropagation()
     const storeLabel = shopName || 'Ma Boutique'
-    const lines = history.slice(0, 15).map((entry) => {
+    const items = history.slice(0, 12).map((entry) => {
       const isPayment = entry.type === 'payment_client' || entry.type === 'payment_supplier'
       const label =
         entry.articles && entry.articles.length > 0
           ? entry.articles.map((a) => `${a.quantity || 1}x ${a.name || 'Article'}`).join(', ')
           : (entry.notes || (isPayment ? 'Remboursement' : 'Crédit')).replace(/\s*\[Échéance:\s*\d{4}-\d{2}-\d{2}\]/gi, '').trim()
-      return `• ${entry.date} : ${label} (${isPayment ? '-' : '+'}${formatPrice(entry.amount)})`
+      return {
+        label: `${entry.date} • ${isPayment ? 'Payé : ' : ''}${label}`,
+        amount: entry.amount,
+      }
     })
 
-    const header = `*RELEVÉ DE COMPTE — ${storeLabel}*\nClient : *${debt.client_name}*\nDate : ${new Date().toLocaleDateString('fr-FR')}`
-    const body = lines.length > 0 ? `\n\n*Détail des opérations :*\n${lines.join('\n')}` : ''
-    const footer = `\n\nTotal contracté : ${formatPrice(totalContracted)}\nDéjà réglé : ${formatPrice(paidAmount)}\n*Reste à payer : ${formatPrice(debt.amount_owed)}*${
-      effectiveDueDate ? `\nÉchéance : ${new Date(effectiveDueDate).toLocaleDateString('fr-FR')}` : ''
-    }`
-
-    const message = `${header}${body}${footer}`
-    const url = targetPhone
-      ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`
-    window.open(url, '_blank')
+    await shareOrDownloadReceiptPng(
+      {
+        title: isSupplier ? 'RELEVÉ DE COMPTE FOURNISSEUR' : 'RELEVÉ DE COMPTE CLIENT',
+        shopName: storeLabel,
+        dateStr: new Date().toLocaleDateString('fr-FR'),
+        counterpartyLabel: isSupplier ? 'Fournisseur' : 'Client',
+        counterpartyName: debt.client_name,
+        items: items.length > 0 ? items : [{ label: 'Solde du compte', amount: totalContracted || debt.amount_owed }],
+        total: totalContracted || debt.amount_owed,
+        paid: paidAmount,
+        debt: debt.amount_owed,
+      },
+      `releve-${(debt.client_name || 'compte').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`,
+      `Relevé de compte — ${storeLabel}`
+    )
   }
 
   return (
@@ -480,6 +488,8 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                   })
                   return
                 }
+                // Pré-ouvrir l'onglet AVANT l'appel asynchrone pour éviter le blocage anti-popup de Chrome/Safari
+                const preWin = typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null
                 setSendingReceiptId(entry.id)
                 try {
                   const created = await createPaymentReceipt({
@@ -495,15 +505,21 @@ export const DebtItemCard: React.FC<DebtItemCardProps> = ({
                   })
                   if (created) {
                     onReceiptCreated?.(created)
-                    openReceiptWhatsApp({
-                      token: created.token,
-                      shopName: created.shop_name,
-                      counterpartyName: created.counterparty_name,
-                      phone: targetPhone || undefined,
-                      receiptType: created.receipt_type,
-                      amountPaid: created.amount_paid,
-                      remainingDebt: created.remaining_debt,
-                    })
+                    openReceiptWhatsApp(
+                      {
+                        token: created.token,
+                        shopName: created.shop_name,
+                        counterpartyName: created.counterparty_name,
+                        phone: targetPhone || undefined,
+                        receiptType: created.receipt_type,
+                        amountPaid: created.amount_paid,
+                        remainingDebt: created.remaining_debt,
+                      },
+                      preWin
+                    )
+                  } else {
+                    if (preWin && !preWin.closed) preWin.close()
+                    alert('Impossible de créer le reçu certifié. Vérifiez que la migration SQL 021 est bien à jour dans Supabase et votre connexion internet.')
                   }
                 } finally {
                   setSendingReceiptId(null)

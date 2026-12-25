@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS idx_payment_receipts_token ON public.payment_receipts
 
 ALTER TABLE public.payment_receipts ENABLE ROW LEVEL SECURITY;
 
-GRANT SELECT, INSERT ON public.payment_receipts TO authenticated;
+GRANT SELECT, INSERT ON public.payment_receipts TO authenticated, anon;
 GRANT ALL ON public.payment_receipts TO service_role;
 
 DROP POLICY IF EXISTS "payment_receipts_tenant_select" ON public.payment_receipts;
@@ -34,7 +34,7 @@ DROP POLICY IF EXISTS "payment_receipts_tenant_insert" ON public.payment_receipt
 
 CREATE POLICY "payment_receipts_tenant_select" ON public.payment_receipts
   FOR SELECT
-  TO authenticated
+  TO authenticated, anon
   USING (
     (auth.jwt()->>'role' = 'service_role')
     OR (shop_id = auth.uid()::VARCHAR)
@@ -44,11 +44,12 @@ CREATE POLICY "payment_receipts_tenant_select" ON public.payment_receipts
         AND s.owner_id = auth.uid()
     )
     OR (shop_id IN (SELECT get_user_authorized_shop_ids()))
+    OR (shop_id = COALESCE(NULLIF(current_setting('request.headers', true)::json->>'x-shop-id', ''), 'NO_HEADER_MATCH'))
   );
 
 CREATE POLICY "payment_receipts_tenant_insert" ON public.payment_receipts
   FOR INSERT
-  TO authenticated
+  TO authenticated, anon
   WITH CHECK (
     (auth.jwt()->>'role' = 'service_role')
     OR (shop_id = auth.uid()::VARCHAR)
@@ -58,6 +59,7 @@ CREATE POLICY "payment_receipts_tenant_insert" ON public.payment_receipts
         AND s.owner_id = auth.uid()
     )
     OR (shop_id IN (SELECT get_user_authorized_shop_ids()))
+    OR (shop_id = COALESCE(NULLIF(current_setting('request.headers', true)::json->>'x-shop-id', ''), 'NO_HEADER_MATCH'))
   );
 
 -- Lecture publique sécurisée par jeton UUID unique (sans jamais exposer les autres reçus)
