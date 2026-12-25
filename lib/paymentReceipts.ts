@@ -45,14 +45,21 @@ export interface PaymentReceiptRecord {
 export async function fetchShopPaymentReceipts(shopId: string): Promise<PaymentReceiptRecord[]> {
   if (!shopId || !isSupabaseClientConfigured()) return []
   try {
-    const { data, error } = await supabaseClient
+    const { data, error } = await supabaseClient.rpc('list_payment_receipts_rpc', {
+      p_shop_id: shopId,
+    })
+    if (!error && Array.isArray(data)) {
+      return data as PaymentReceiptRecord[]
+    }
+    // Fallback REST si l'ancienne version du SQL est encore en place
+    const fallback = await supabaseClient
       .from('payment_receipts')
       .select('*')
       .eq('shop_id', shopId)
       .order('created_at', { ascending: false })
       .limit(200)
-    if (error || !Array.isArray(data)) return []
-    return data as PaymentReceiptRecord[]
+    if (fallback.error || !Array.isArray(fallback.data)) return []
+    return fallback.data as PaymentReceiptRecord[]
   } catch {
     return []
   }
@@ -71,24 +78,27 @@ export async function createPaymentReceipt(params: {
 }): Promise<PaymentReceiptRecord | null> {
   if (!params.shopId || !isSupabaseClientConfigured()) return null
   try {
-    const { data, error } = await supabaseClient
-      .from('payment_receipts')
-      .insert({
-        shop_id: params.shopId,
-        shop_name: params.shopName || 'Ma Boutique',
-        sale_id: params.saleId || null,
-        counterparty_name: params.counterpartyName,
-        counterparty_phone: params.counterpartyPhone || null,
-        receipt_type: params.receiptType,
-        amount_paid: Math.round(params.amountPaid),
-        remaining_debt: Math.max(0, Math.round(params.remainingDebt)),
-        notes: params.notes || null,
-      })
-      .select('*')
-      .single()
-    if (error || !data) return null
-    return data as PaymentReceiptRecord
-  } catch {
+    const { data, error } = await supabaseClient.rpc('create_payment_receipt_rpc', {
+      p_shop_id: params.shopId,
+      p_shop_name: params.shopName || 'Ma Boutique',
+      p_sale_id: params.saleId || null,
+      p_counterparty_name: params.counterpartyName,
+      p_counterparty_phone: params.counterpartyPhone || null,
+      p_receipt_type: params.receiptType,
+      p_amount_paid: Math.round(params.amountPaid),
+      p_remaining_debt: Math.max(0, Math.round(params.remainingDebt)),
+      p_notes: params.notes || null,
+    })
+    if (!error && data) {
+      const row = Array.isArray(data) ? data[0] : data
+      if (row) return row as PaymentReceiptRecord
+    }
+    if (error) {
+      console.error('[paymentReceipts] create_payment_receipt_rpc error:', error.message)
+    }
+    return null
+  } catch (err) {
+    console.error('[paymentReceipts] createPaymentReceipt exception:', err)
     return null
   }
 }

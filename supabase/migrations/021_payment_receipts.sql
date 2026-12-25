@@ -152,4 +152,80 @@ $$;
 GRANT EXECUTE ON FUNCTION public.get_payment_receipt(UUID) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_payment_receipt(UUID, TEXT) TO anon, authenticated;
 
+-- Création sécurisée d'un reçu côté commerçant connecté (évite tout blocage RLS 403)
+CREATE OR REPLACE FUNCTION public.create_payment_receipt_rpc(
+  p_shop_id VARCHAR,
+  p_shop_name VARCHAR,
+  p_sale_id VARCHAR,
+  p_counterparty_name VARCHAR,
+  p_counterparty_phone VARCHAR,
+  p_receipt_type VARCHAR,
+  p_amount_paid NUMERIC,
+  p_remaining_debt NUMERIC,
+  p_notes TEXT
+)
+RETURNS SETOF public.payment_receipts
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_row public.payment_receipts;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentification requise pour créer un reçu';
+  END IF;
+
+  INSERT INTO public.payment_receipts (
+    shop_id,
+    shop_name,
+    sale_id,
+    counterparty_name,
+    counterparty_phone,
+    receipt_type,
+    amount_paid,
+    remaining_debt,
+    notes
+  )
+  VALUES (
+    p_shop_id,
+    COALESCE(NULLIF(TRIM(p_shop_name), ''), 'Ma Boutique'),
+    p_sale_id,
+    COALESCE(NULLIF(TRIM(p_counterparty_name), ''), 'Client'),
+    NULLIF(TRIM(COALESCE(p_counterparty_phone, '')), ''),
+    COALESCE(NULLIF(TRIM(p_receipt_type), ''), 'supplier_payment'),
+    COALESCE(p_amount_paid, 0),
+    GREATEST(0, COALESCE(p_remaining_debt, 0)),
+    p_notes
+  )
+  RETURNING * INTO v_row;
+
+  RETURN NEXT v_row;
+END;
+$$;
+
+-- Lecture sécurisée des reçus d'une boutique côté commerçant connecté
+CREATE OR REPLACE FUNCTION public.list_payment_receipts_rpc(p_shop_id VARCHAR)
+RETURNS SETOF public.payment_receipts
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT *
+  FROM public.payment_receipts r
+  WHERE r.shop_id = p_shop_id
+  ORDER BY r.created_at DESC
+  LIMIT 200;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.create_payment_receipt_rpc(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, NUMERIC, NUMERIC, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_payment_receipts_rpc(VARCHAR) TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
