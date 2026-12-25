@@ -988,3 +988,308 @@ export async function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput
 
   doc.save(filename)
 }
+
+export interface InventoryPdfItem {
+  name: string
+  unit?: string
+  theoreticalStock: number
+  countedStock?: number | null
+  unitCost: number
+  unitPrice: number
+  purchaseValue: number
+  salesValue: number
+}
+
+export interface InventoryPdfInput {
+  shopName: string
+  isResto?: boolean
+  items: InventoryPdfItem[]
+  hasPhysicalCount?: boolean
+}
+
+/**
+ * Génère et télécharge directement un vrai fichier PDF A4 "Fiche d'Inventaire de Stock"
+ * (avec colonne "Compté" vierge pour comptage papier OU remplie avec les écarts réels).
+ */
+export async function exportInventoryToPDF(data: InventoryPdfInput): Promise<void> {
+  if (typeof window === 'undefined') return
+
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+
+  const pageW = 210
+  const pageH = 297
+  const margin = 12
+  const contentW = pageW - margin * 2
+
+  const cleanStr = (s: unknown): string =>
+    String(s ?? '')
+      .replace(/[\u00a0\u202f]/g, ' ')
+      .replace(/[’‘]/g, "'")
+      .replace(/[«»]/g, '"')
+      .replace(/[–—]/g, '-')
+
+  const fmt = (n: number): string =>
+    cleanStr(
+      new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0))
+    ) + ' F'
+
+  const generatedAt = cleanStr(
+    new Date().toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    })
+  )
+
+  const drawPdfLogo = (lx: number, ly: number, size: number) => {
+    doc.setFillColor(255, 255, 255)
+    doc.roundedRect(lx, ly, size, size, size * 0.22, size * 0.22, 'F')
+    const s = size / 120
+    const ox = lx + size * 0.2
+    const oy = ly + size * 0.16
+    doc.setFillColor(17, 17, 17)
+    doc.roundedRect(ox, oy, 38 * s, 82 * s, 8 * s, 8 * s, 'F')
+    doc.setFillColor(255, 255, 255)
+    ;[20, 41, 62].forEach((cy) => doc.circle(ox + 9.5 * s, oy + cy * s, 3 * s, 'F'))
+    doc.setFillColor(14, 143, 110)
+    ;[0, 12.5, 25, 37.5, 50, 62.5].forEach((ry) => doc.rect(ox + 43 * s, oy + ry * s, 8.5 * s, 8.5 * s, 'F'))
+    ;[1, 13.5, 26, 38.5, 51].forEach((ry) => doc.rect(ox + 55.5 * s, oy + ry * s, 6.2 * s, 6.2 * s, 'F'))
+    ;[2, 14.5].forEach((ry) => doc.rect(ox + 65.5 * s, oy + ry * s, 4.2 * s, 4.2 * s, 'F'))
+  }
+
+  // Totaux
+  let totalPurchaseVal = 0
+  let totalSalesVal = 0
+  let totalUnits = 0
+  let totalDiffValue = 0
+  let diffItemsCount = 0
+
+  data.items.forEach((it) => {
+    const qty = it.countedStock !== undefined && it.countedStock !== null ? it.countedStock : it.theoreticalStock
+    totalUnits += Math.max(0, qty)
+    totalPurchaseVal += it.purchaseValue
+    totalSalesVal += it.salesValue
+    if (it.countedStock !== undefined && it.countedStock !== null) {
+      const diff = it.countedStock - it.theoreticalStock
+      if (diff !== 0) {
+        diffItemsCount += 1
+        totalDiffValue += Math.round(diff * it.unitCost)
+      }
+    }
+  })
+
+  // ── 1. EN-TÊTE ÉMERAUDE & OR ──
+  let y = 12
+  const headerH = 30
+  doc.setFillColor(6, 78, 59)
+  doc.roundedRect(margin, y, contentW, headerH, 4, 4, 'F')
+  doc.setFillColor(245, 158, 11)
+  doc.rect(margin, y + headerH - 1.8, contentW, 1.8, 'F')
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.setTextColor(253, 230, 138)
+  doc.text(
+    cleanStr(
+      data.isResto
+        ? "FICHE D'INVENTAIRE  |  BOISSONS & PROVISIONS"
+        : "FICHE D'INVENTAIRE PHYSIQUE  |  STOCK MAGASIN"
+    ),
+    margin + 6,
+    y + 8
+  )
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(17)
+  doc.setTextColor(255, 255, 255)
+  doc.text(cleanStr(data.shopName || 'Ma Boutique').slice(0, 32), margin + 6, y + 17)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+  doc.setTextColor(167, 243, 208)
+  doc.text(
+    cleanStr(`${data.items.length} reference(s)  |  ${totalUnits} unite(s) en stock`),
+    margin + 6,
+    y + 24.5
+  )
+
+  const brandBoxW = 46
+  const brandBoxX = margin + contentW - brandBoxW - 5
+  doc.setFillColor(4, 61, 46)
+  doc.setDrawColor(245, 158, 11)
+  doc.setLineWidth(0.4)
+  doc.roundedRect(brandBoxX, y + 4.5, brandBoxW, 10, 5, 5, 'FD')
+  drawPdfLogo(brandBoxX + 1.8, y + 5.9, 7.2)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  doc.setTextColor(253, 230, 138)
+  doc.text('CAHIER NUMERIQUE', brandBoxX + 11, y + 10.7)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(209, 250, 229)
+  doc.text(cleanStr(`Date : ${generatedAt}`), margin + contentW - 5, y + 24.5, { align: 'right' })
+
+  // ── 2. 3 CARTES DE VALORISATION ──
+  y += headerH + 5
+  const kpiGap = 4
+  const kpiW = (contentW - kpiGap * 2) / 3
+  const kpiH = 19
+
+  const thirdCard = data.hasPhysicalCount
+    ? {
+        label: 'ECART INVENTAIRE',
+        val: `${totalDiffValue > 0 ? '+' : ''}${fmt(totalDiffValue)}`,
+        sub: `${diffItemsCount} produit(s) avec ecart`,
+        color: (totalDiffValue < 0 ? [190, 18, 60] : [6, 95, 70]) as [number, number, number],
+      }
+    : {
+        label: 'BENEFICE FUTUR ESTIME',
+        val: `+${fmt(Math.max(0, totalSalesVal - totalPurchaseVal))}`,
+        sub: 'Marge enfermee en rayon',
+        color: [6, 95, 70] as [number, number, number],
+      }
+
+  const kpis = [
+    { label: "VALEUR D'ACHAT STOCK", val: fmt(totalPurchaseVal), sub: 'Capital immobilise', color: [146, 64, 14] as [number, number, number] },
+    { label: 'VALEUR REVENTE', val: fmt(totalSalesVal), sub: 'CA potentiel du stock', color: [30, 58, 138] as [number, number, number] },
+    thirdCard,
+  ]
+
+  kpis.forEach((k, idx) => {
+    const kx = margin + idx * (kpiW + kpiGap)
+    doc.setFillColor(250, 247, 240)
+    doc.setDrawColor(231, 220, 197)
+    doc.setLineWidth(0.4)
+    doc.roundedRect(kx, y, kpiW, kpiH, 3, 3, 'FD')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7)
+    doc.setTextColor(120, 113, 108)
+    doc.text(k.label, kx + 4, y + 5.5)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(12)
+    doc.setTextColor(k.color[0], k.color[1], k.color[2])
+    doc.text(k.val, kx + 4, y + 12.2)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    doc.setTextColor(120, 113, 108)
+    doc.text(k.sub, kx + 4, y + 17)
+  })
+
+  y += kpiH + 6
+
+  // ── 3. TABLEAU DES PRODUITS ──
+  const drawTableHeader = () => {
+    doc.setFillColor(250, 245, 232)
+    doc.rect(margin, y - 4, contentW, 7, 'F')
+    doc.setDrawColor(214, 197, 163)
+    doc.setLineWidth(0.5)
+    doc.line(margin, y + 3, margin + contentW, y + 3)
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.5)
+    doc.setTextColor(6, 78, 59)
+    doc.text('PRODUIT', margin + 2, y)
+    doc.text('THEO.', margin + 78, y, { align: 'right' })
+    doc.text('COMPTE', margin + 100, y, { align: 'right' })
+    doc.text('ECART', margin + 118, y, { align: 'right' })
+    doc.text('P. ACHAT', margin + 140, y, { align: 'right' })
+    doc.text('VAL. ACHAT', margin + 163, y, { align: 'right' })
+    doc.text('VAL. VENTE', margin + contentW - 2, y, { align: 'right' })
+    y += 7
+  }
+
+  drawTableHeader()
+
+  data.items.forEach((it, idx) => {
+    if (y > pageH - 28) {
+      doc.addPage()
+      y = 16
+      drawTableHeader()
+    }
+
+    if (idx % 2 === 1) {
+      doc.setFillColor(250, 248, 243)
+      doc.rect(margin, y - 4.2, contentW, 6.4, 'F')
+    }
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.setTextColor(28, 25, 23)
+    const unitTag = it.unit ? ` (${it.unit})` : ''
+    doc.text(cleanStr(`${it.name}${unitTag}`).slice(0, 36), margin + 2, y)
+
+    doc.setFont('helvetica', 'normal')
+    doc.text(String(it.theoreticalStock), margin + 78, y, { align: 'right' })
+
+    const hasCount = it.countedStock !== undefined && it.countedStock !== null
+    if (hasCount) {
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(6, 78, 59)
+      doc.text(String(it.countedStock), margin + 100, y, { align: 'right' })
+
+      const diff = (it.countedStock as number) - it.theoreticalStock
+      doc.setTextColor(diff < 0 ? 190 : diff > 0 ? 6 : 120, diff < 0 ? 18 : diff > 0 ? 95 : 113, diff < 0 ? 60 : diff > 0 ? 70 : 108)
+      doc.text(diff === 0 ? 'OK' : `${diff > 0 ? '+' : ''}${diff}`, margin + 118, y, { align: 'right' })
+    } else {
+      // Case vierge à remplir au stylo si imprimé
+      doc.setDrawColor(168, 162, 158)
+      doc.setLineWidth(0.3)
+      doc.rect(margin + 86, y - 3.3, 14, 4.2)
+      doc.setTextColor(168, 162, 158)
+      doc.text('-', margin + 118, y, { align: 'right' })
+    }
+
+    doc.setFont('helvetica', 'normal')
+    doc.setTextColor(87, 83, 78)
+    doc.text(fmt(it.unitCost), margin + 140, y, { align: 'right' })
+
+    doc.setFont('helvetica', 'bold')
+    doc.setTextColor(28, 25, 23)
+    doc.text(fmt(it.purchaseValue), margin + 163, y, { align: 'right' })
+    doc.setTextColor(30, 58, 138)
+    doc.text(fmt(it.salesValue), margin + contentW - 2, y, { align: 'right' })
+
+    doc.setDrawColor(238, 231, 215)
+    doc.setLineWidth(0.25)
+    doc.line(margin, y + 2, margin + contentW, y + 2)
+    y += 6.4
+  })
+
+  // ── 4. PIED DE PAGE & SIGNATURE ──
+  if (y > pageH - 32) {
+    doc.addPage()
+    y = 18
+  }
+  const footY = Math.max(y + 8, pageH - 30)
+  doc.setDrawColor(214, 197, 163)
+  doc.setLineWidth(0.4)
+  doc.line(margin, footY, margin + contentW, footY)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7.8)
+  doc.setTextColor(87, 83, 78)
+  doc.text(cleanStr(`Inventaire etabli le ${generatedAt}.`), margin, footY + 6)
+
+  doc.setFillColor(6, 78, 59)
+  doc.setDrawColor(245, 158, 11)
+  doc.roundedRect(margin, footY + 9, 76, 8.5, 4, 4, 'FD')
+  drawPdfLogo(margin + 1.5, footY + 10.2, 6)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  doc.setTextColor(253, 230, 138)
+  doc.text('Propulse et certifie par CAHIER NUMERIQUE', margin + 9.5, footY + 14.5)
+
+  const sigX = margin + contentW - 56
+  doc.setDrawColor(168, 162, 158)
+  doc.line(sigX, footY + 16, sigX + 56, footY + 16)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.8)
+  doc.setTextColor(87, 83, 78)
+  doc.text('Signature & Cachet du Gerant', sigX + 28, footY + 20.5, { align: 'center' })
+
+  const safeShop = (data.shopName || 'Boutique').replace(/[^a-zA-Z0-9_-]+/g, '_')
+  const dateTag = getTodayDateString()
+  doc.save(`Inventaire_Stock_${safeShop}_${dateTag}.pdf`)
+}

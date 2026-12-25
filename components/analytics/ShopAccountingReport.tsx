@@ -19,7 +19,8 @@ import {
   Loader2,
   AlertTriangle,
   CheckCircle2,
-  Lightbulb
+  Lightbulb,
+  ClipboardCheck
 } from 'lucide-react'
 import {
   getOfflineProducts,
@@ -29,9 +30,11 @@ import {
   OfflineCashClosing,
 } from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
+import { PhysicalInventoryModal } from '@/components/stock/PhysicalInventoryModal'
 import {
   exportSalesToCSV,
   exportMonthlyAccountingPDF,
+  exportInventoryToPDF,
   generateWhatsAppPerformanceReport,
 } from '@/lib/exportUtils'
 
@@ -96,6 +99,8 @@ export function ShopAccountingReport({
   const [products, setProducts] = useState<OfflineProduct[]>([])
   const [cashClosings, setCashClosings] = useState<OfflineCashClosing[]>([])
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
+  const [isGeneratingInvPdf, setIsGeneratingInvPdf] = useState(false)
+  const [showInventoryModal, setShowInventoryModal] = useState(false)
 
   // Liste des mois disponibles (mois courant + mois sélectionné + tous les mois ayant des écritures)
   const availableMonths = useMemo(() => {
@@ -646,6 +651,40 @@ export function ShopAccountingReport({
     }
   }
 
+  // Télécharger directement la Fiche d'Inventaire PDF (vierge pour comptage papier)
+  const handleExportInventoryPdf = async () => {
+    if (isGeneratingInvPdf) return
+    const countable = products
+      .filter((p) => !p.is_unlimited && (p as any).stock_tracked !== false)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'))
+    if (countable.length === 0) return
+    setIsGeneratingInvPdf(true)
+    try {
+      await exportInventoryToPDF({
+        shopName,
+        isResto,
+        hasPhysicalCount: false,
+        items: countable.map((p) => {
+          const qty = Math.max(0, Number(p.current_stock ?? p.initial_stock ?? 0))
+          const unitCost = Number(p.unit_cost || 0)
+          const unitPrice = Number(p.unit_price || 0)
+          return {
+            name: p.name,
+            unit: p.unit || undefined,
+            theoreticalStock: qty,
+            countedStock: null,
+            unitCost,
+            unitPrice,
+            purchaseValue: Math.round(getItemPurchaseValue(p as any)),
+            salesValue: Math.round(qty * unitPrice),
+          }
+        }),
+      })
+    } finally {
+      setIsGeneratingInvPdf(false)
+    }
+  }
+
   return (
     <div className="space-y-4 font-sans text-stone-900 pb-8">
       {/* ── 1. Entête & Sélecteur de Période ── */}
@@ -990,16 +1029,40 @@ export function ShopAccountingReport({
         </div>
       )}
 
-      {/* ── 3. Section Valorisation Complète du Stock ── */}
+      {/* ── 3. Section Valorisation Complète du Stock + Inventaire Physique ── */}
       <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-xs space-y-3">
-        <div className="flex items-center justify-between border-b border-amber-200 pb-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
           <div className="flex items-center gap-2 text-amber-950 font-semibold font-mono text-sm">
             <Package className="w-4 h-4 text-amber-800" />
-            <span>Inventaire & Valorisation Détaillée du Stock :</span>
+            <span>Inventaire &amp; Valorisation du Stock</span>
+            <span className="text-[11px] text-amber-900 font-bold bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+              {products.length} réf. ({accounting.totalUnitsInStock} u.)
+            </span>
           </div>
-          <span className="text-xs text-amber-900 font-mono font-bold bg-amber-100 px-2.5 py-1 rounded-xl border border-amber-300">
-            {products.length} références ({accounting.totalUnitsInStock} unités au total)
-          </span>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowInventoryModal(true)}
+              className="px-3 py-1.5 rounded-xl bg-[#064e3b] hover:bg-[#075e47] text-[#fbbf24] font-mono text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.97] transition-colors"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>Faire mon Inventaire</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportInventoryPdf}
+              disabled={isGeneratingInvPdf || products.length === 0}
+              className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-mono text-xs font-bold flex items-center gap-1.5 cursor-pointer active:scale-[0.97] transition-colors disabled:opacity-50"
+            >
+              {isGeneratingInvPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>Fiche PDF</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono">
@@ -1341,6 +1404,15 @@ export function ShopAccountingReport({
           </button>
         </div>
       </div>
+      <PhysicalInventoryModal
+        isOpen={showInventoryModal}
+        onClose={() => setShowInventoryModal(false)}
+        products={products}
+        shopId={shopId}
+        shopName={shopName}
+        isResto={isResto}
+        onInventoryApplied={(nextProducts) => setProducts(nextProducts)}
+      />
     </div>
   )
 }
