@@ -11,11 +11,19 @@ import {
   Scale,
   FileText,
   Landmark,
-  CookingPot
+  CookingPot,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Printer
 } from 'lucide-react'
 import { getOfflineProducts, OfflineProduct } from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
-import { exportSalesToCSV, exportSalesToPDF, generateWhatsAppPerformanceReport } from '@/lib/exportUtils'
+import {
+  exportSalesToCSV,
+  exportMonthlyAccountingPDF,
+  generateWhatsAppPerformanceReport,
+} from '@/lib/exportUtils'
 
 interface Sale {
   id: string
@@ -44,6 +52,27 @@ function formatPrice(amount: number): string {
   return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(amount)) + ' F'
 }
 
+function getCurrentMonthKey(): string {
+  return new Intl.DateTimeFormat('fr-CA', {
+    timeZone: 'Africa/Porto-Novo',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date())
+}
+
+function shiftMonthKey(monthKey: string, delta: number): string {
+  const [yStr, mStr] = monthKey.split('-')
+  const d = new Date(Number(yStr) || 2026, (Number(mStr) || 1) - 1 + delta, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+function formatMonthLabel(monthKey: string): string {
+  const [yStr, mStr] = monthKey.split('-')
+  const d = new Date(Number(yStr) || 2026, (Number(mStr) || 1) - 1, 1)
+  const label = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(d)
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
 export function ShopAccountingReport({
   sales,
   shopId,
@@ -51,8 +80,21 @@ export function ShopAccountingReport({
   shopActivity = 'boutique',
 }: ShopAccountingReportProps) {
   const isResto = (shopActivity || 'boutique').toLowerCase() === 'resto'
-  const [period, setPeriod] = useState<'all' | 'month' | '7days' | 'today'>('all')
+  const currentMonthKey = useMemo(() => getCurrentMonthKey(), [])
+  const [period, setPeriod] = useState<'all' | 'month' | '7days' | 'today'>('month')
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey())
   const [products, setProducts] = useState<OfflineProduct[]>([])
+
+  // Liste des mois disponibles (mois courant + mois sélectionné + tous les mois ayant des écritures)
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>([currentMonthKey, selectedMonth])
+    sales.forEach((s) => {
+      if (s.date && /^\d{4}-\d{2}/.test(s.date)) {
+        set.add(s.date.slice(0, 7))
+      }
+    })
+    return Array.from(set).sort((a, b) => b.localeCompare(a))
+  }, [sales, currentMonthKey, selectedMonth])
 
   // Charger le catalogue et les niveaux de stock
   useEffect(() => {
@@ -92,12 +134,42 @@ export function ShopAccountingReport({
     }
 
     if (period === 'month') {
-      const currentMonth = todayStr.slice(0, 7)
-      return valid.filter(s => s.date && s.date.startsWith(currentMonth))
+      return valid.filter(s => s.date && s.date.startsWith(selectedMonth))
     }
 
     return valid
-  }, [sales, period])
+  }, [sales, period, selectedMonth])
+
+  // Comparaison automatique avec le mois précédent (M-1) lorsque la vue mensuelle est active
+  const previousMonthKey = useMemo(() => shiftMonthKey(selectedMonth, -1), [selectedMonth])
+  const previousMonthSummary = useMemo(() => {
+    if (period !== 'month') return null
+    const prevSales = sales.filter(
+      (s) => s.status !== 'crossed_out' && s.date && s.date.startsWith(previousMonthKey)
+    )
+    let prevCa = 0
+    let prevExpenses = 0
+    prevSales.forEach((s) => {
+      if (s.type === 'kitchen_prep' || s.type === 'payment_supplier' || s.type === 'cash_adjustment') return
+      if (s.pen_color === 'red' || s.type === 'cash_out') {
+        prevExpenses += s.total || s.paid || 0
+        return
+      }
+      if (s.pen_color === 'green' || s.pen_color === 'purple' || s.type === 'purchase_cash' || s.type === 'purchase_credit' || s.type === 'stock_cash') {
+        prevExpenses += s.total || s.paid || s.debt || 0
+        return
+      }
+      if (s.type !== 'client_request' && s.type !== 'payment_client') {
+        prevCa += s.total || 0
+      }
+    })
+    return {
+      label: formatMonthLabel(previousMonthKey),
+      ca: prevCa,
+      profit: Math.round(prevCa - prevExpenses),
+      hasData: prevSales.length > 0,
+    }
+  }, [sales, period, previousMonthKey])
 
   // Calculs Comptables Complets
   const accounting = useMemo(() => {
@@ -236,6 +308,14 @@ export function ShopAccountingReport({
       )
       .reduce((sum, s) => sum + Math.max(0, Number(s.debt || 0)), 0)
 
+    // Dettes fournisseurs totales non soldées
+    const allTimeSupplierDebts = sales
+      .filter(s =>
+        s.status !== 'crossed_out' &&
+        (s.type === 'purchase_credit' || s.pen_color === 'purple')
+      )
+      .reduce((sum, s) => sum + Math.max(0, Number(s.debt || 0)), 0)
+
     const kitchenPrepBreakdown = Object.values(kitchenPrepMap).sort((a, b) => b.estimatedCost - a.estimatedCost || b.quantity - a.quantity)
     const kitchenFoodCostRatio = totalSalesCa > 0 && totalKitchenPrepCost > 0
       ? Math.round((totalKitchenPrepCost / totalSalesCa) * 100)
@@ -259,6 +339,7 @@ export function ShopAccountingReport({
       expectedStockProfit,
       totalUnitsInStock,
       allTimeUnpaidDebts,
+      allTimeSupplierDebts,
       totalKitchenPrepCost,
       kitchenPrepBreakdown,
       kitchenFoodCostRatio,
@@ -272,13 +353,54 @@ export function ShopAccountingReport({
     }
   }, [filteredSales, products, sales, isResto])
 
+  const activePeriodLabel =
+    period === 'all'
+      ? 'À vie (Depuis création)'
+      : period === 'month'
+      ? formatMonthLabel(selectedMonth)
+      : period === '7days'
+      ? '7 derniers jours'
+      : "Aujourd'hui"
+
+  const caEvolutionPct =
+    previousMonthSummary && previousMonthSummary.ca > 0
+      ? Math.round(((accounting.totalSalesCa - previousMonthSummary.ca) / previousMonthSummary.ca) * 100)
+      : null
+
   // Partager le rapport WhatsApp
   const handleShareWhatsApp = () => {
-    const periodLabel = period === 'all' ? 'À vie (Depuis création)' : period === 'month' ? 'Ce mois' : period === '7days' ? '7 derniers jours' : 'Aujourd\'hui'
-    const url = generateWhatsAppPerformanceReport(filteredSales as any, periodLabel, shopName)
+    const url = generateWhatsAppPerformanceReport(filteredSales as any, activePeriodLabel, shopName)
     if (typeof window !== 'undefined') {
       window.open(url, '_blank')
     }
+  }
+
+  // Générer la fiche officielle A4 "Bilan Comptable Mensuel / Période"
+  const handleExportAccountingPdf = () => {
+    exportMonthlyAccountingPDF({
+      shopName,
+      periodLabel: activePeriodLabel,
+      isResto,
+      totalSalesCa: accounting.totalSalesCa,
+      totalCashReceived: accounting.totalCashReceived,
+      totalCustomerDebts: accounting.totalCustomerDebts,
+      totalStockPurchases: accounting.totalStockPurchases,
+      totalGeneralExpenses: accounting.totalGeneralExpenses,
+      totalSupplierPayments: accounting.totalSupplierPayments,
+      costOfGoodsSold: accounting.costOfGoodsSold,
+      trackedSalesCa: accounting.trackedSalesCa,
+      realProfit: accounting.realProfit,
+      profitMarginPercent: accounting.profitMarginPercent,
+      totalStockPurchaseValue: accounting.totalStockPurchaseValue,
+      totalStockSalesValue: accounting.totalStockSalesValue,
+      allTimeUnpaidDebts: accounting.allTimeUnpaidDebts,
+      allTimeSupplierDebts: accounting.allTimeSupplierDebts,
+      expenseCategoryBreakdown: accounting.expenseCategoryBreakdown,
+      previousPeriodLabel: previousMonthSummary?.hasData ? previousMonthSummary.label : undefined,
+      previousCa: previousMonthSummary?.hasData ? previousMonthSummary.ca : undefined,
+      previousProfit: previousMonthSummary?.hasData ? previousMonthSummary.profit : undefined,
+      operationsCount: filteredSales.length,
+    })
   }
 
   return (
@@ -322,7 +444,7 @@ export function ShopAccountingReport({
               period === 'month' ? 'bg-amber-900 text-white shadow-xs' : 'text-amber-950 hover:bg-amber-200/70'
             }`}
           >
-            Ce Mois
+            Par Mois
           </button>
           <button
             type="button"
@@ -344,6 +466,79 @@ export function ShopAccountingReport({
           </button>
         </div>
       </div>
+
+      {/* ── 1b. Barre Sélecteur de Mois Comptable (◀ Décembre 2026 ▶) ── */}
+      {period === 'month' && (
+        <div className="bg-[#064e3b] text-white rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-emerald-900">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-white/10 text-[#fbbf24]">
+              <Calendar className="w-4 h-4" strokeWidth={1.75} />
+            </span>
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-200 font-semibold">
+                Bilan Comptable Mensuel
+              </div>
+              <div className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+                <span>{formatMonthLabel(selectedMonth)}</span>
+                <span className="text-[11px] font-mono text-emerald-200 font-normal">
+                  ({filteredSales.length} écriture{filteredSales.length > 1 ? 's' : ''})
+                </span>
+                {caEvolutionPct !== null && previousMonthSummary && (
+                  <span
+                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                      caEvolutionPct >= 0
+                        ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                        : 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
+                    }`}
+                  >
+                    {caEvolutionPct >= 0 ? `+${caEvolutionPct}%` : `${caEvolutionPct}%`} CA vs {previousMonthSummary.label}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 self-end sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+              title="Mois précédent"
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer active:scale-[0.96]"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="Choisir le mois comptable"
+              className="px-3 py-1.5 rounded-xl bg-[#faf5e8] text-[#064e3b] font-mono text-xs font-bold border border-[#f59e0b] focus:outline-none cursor-pointer"
+            >
+              {availableMonths.map((mk) => (
+                <option key={mk} value={mk}>
+                  {formatMonthLabel(mk)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+              disabled={selectedMonth >= currentMonthKey}
+              title="Mois suivant"
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-white transition-colors cursor-pointer disabled:cursor-not-allowed active:scale-[0.96]"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleExportAccountingPdf}
+              className="ml-1 px-3 py-1.5 rounded-xl bg-[#f59e0b] hover:bg-amber-400 text-stone-950 font-mono text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.97] transition-colors whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>Fiche PDF</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── 2. Les 4 Piliers Financiers Majeurs ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -598,6 +793,16 @@ export function ShopAccountingReport({
               </div>
               <span className="text-base font-semibold text-rose-900 tabular-nums">{formatPrice(accounting.allTimeUnpaidDebts)}</span>
             </div>
+
+            {accounting.allTimeSupplierDebts > 0 && (
+              <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-xl flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold text-purple-950">Dettes Fournisseurs Restantes :</span>
+                  <p className="text-[10px] text-purple-800">Solde à régler à vos grossistes</p>
+                </div>
+                <span className="text-base font-semibold text-purple-900 tabular-nums">{formatPrice(accounting.allTimeSupplierDebts)}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -609,10 +814,10 @@ export function ShopAccountingReport({
           <span>Rapports Comptables & Partage :</span>
         </span>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={() => exportSalesToCSV(filteredSales as any, `Bilan_${shopName}_${period}`)}
+            onClick={() => exportSalesToCSV(filteredSales as any, `${activePeriodLabel.replace(/\s+/g, '_')}`, shopName)}
             className="px-3 py-2 bg-white hover:bg-amber-50 border border-amber-300 text-amber-950 rounded-xl font-bold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
@@ -621,11 +826,11 @@ export function ShopAccountingReport({
 
           <button
             type="button"
-            onClick={() => exportSalesToPDF(filteredSales as any, `Bilan_${shopName}_${period}`, shopName)}
+            onClick={handleExportAccountingPdf}
             className="px-3 py-2 bg-white hover:bg-amber-50 border border-amber-300 text-amber-950 rounded-xl font-bold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
           >
-            <FileText className="w-3.5 h-3.5 text-rose-700" />
-            <span>PDF</span>
+            <Printer className="w-3.5 h-3.5 text-rose-700" />
+            <span>Fiche Bilan PDF</span>
           </button>
 
           <button
