@@ -17,7 +17,13 @@ import {
   ChevronRight,
   Printer
 } from 'lucide-react'
-import { getOfflineProducts, OfflineProduct } from '@/lib/offlineDb'
+import {
+  getOfflineProducts,
+  getOfflineCashClosings,
+  getOfflineCashClosingsAsync,
+  OfflineProduct,
+  OfflineCashClosing,
+} from '@/lib/offlineDb'
 import { getItemPurchaseValue } from '@/components/stock/stockUtils'
 import {
   exportSalesToCSV,
@@ -84,6 +90,7 @@ export function ShopAccountingReport({
   const [period, setPeriod] = useState<'all' | 'month' | '7days' | 'today'>('month')
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey())
   const [products, setProducts] = useState<OfflineProduct[]>([])
+  const [cashClosings, setCashClosings] = useState<OfflineCashClosing[]>([])
 
   // Liste des mois disponibles (mois courant + mois sélectionné + tous les mois ayant des écritures)
   const availableMonths = useMemo(() => {
@@ -96,11 +103,19 @@ export function ShopAccountingReport({
     return Array.from(set).sort((a, b) => b.localeCompare(a))
   }, [sales, currentMonthKey, selectedMonth])
 
-  // Charger le catalogue et les niveaux de stock
+  // Charger le catalogue, les niveaux de stock et les clôtures Z
   useEffect(() => {
     if (!shopId) return
     const local = getOfflineProducts(shopId)
     setProducts(local || [])
+
+    const localClosings = getOfflineCashClosings(shopId)
+    setCashClosings(localClosings || [])
+    getOfflineCashClosingsAsync(shopId)
+      .then((rows) => {
+        if (rows && rows.length > 0) setCashClosings(rows)
+      })
+      .catch(() => {})
 
     fetch('/api/stock', {
       headers: { 'x-shop-id': shopId },
@@ -179,8 +194,11 @@ export function ShopAccountingReport({
     let totalStockPurchases = 0    // Achats de marchandises / Réapprovisionnement (Stylo Vert / Violet)
     let totalGeneralExpenses = 0   // Dépenses générales / Charges d'exploitation (Stylo Rouge hors règlement fournisseur)
     let totalSupplierPayments = 0  // Règlements fournisseurs (flux trésorerie, déjà comptés dans l'achat à crédit)
+    let ownerInjections = 0        // Apports fond de caisse / capital du gérant (hors CA)
+    let ownerWithdrawals = 0       // Prélèvements / retraits personnels du gérant (hors charges)
 
     const expenseCategoryMap: Record<string, number> = {}
+    const topProductsMap: Record<string, { name: string; qty: number; revenue: number }> = {}
     const kitchenPrepMap: Record<string, { name: string; quantity: number; unit: string; estimatedCost: number }> = {}
     let totalKitchenPrepCost = 0
 
@@ -213,8 +231,18 @@ export function ShopAccountingReport({
         return
       }
 
-      // 0b. Ajustement manuel de caisse / fond d'ouverture : n'est pas du chiffre d'affaires
+      // 0b. Ajustement manuel de caisse / fond d'ouverture : n'est pas du CA ni une charge, suivi en Compte 104
       if (s.type === 'cash_adjustment') {
+        const catText = `${s.category || ''} ${s.notes || ''}`.toLowerCase()
+        const isRetrait =
+          catText.includes('retrait') ||
+          catText.includes('sortie') ||
+          catText.includes('ecart: -') ||
+          catText.includes('écart: -') ||
+          s.pen_color === 'red'
+        const amt = Math.abs(Number(s.paid || s.total || 0))
+        if (isRetrait) ownerWithdrawals += amt
+        else ownerInjections += amt
         return
       }
 
@@ -246,6 +274,20 @@ export function ShopAccountingReport({
         totalSalesCa += (s.total || 0)
         totalCashReceived += (s.paid || 0)
         totalCustomerDebts += (s.debt || 0)
+        if (Array.isArray(s.articles)) {
+          s.articles.forEach((art) => {
+            const rawName = (art?.name || '').trim()
+            if (!rawName) return
+            const key = rawName.toLowerCase()
+            if (!topProductsMap[key]) {
+              topProductsMap[key] = { name: rawName, qty: 0, revenue: 0 }
+            }
+            const q = Number(art.quantity || 1)
+            const p = Number(art.unit_price || 0)
+            topProductsMap[key].qty += q
+            topProductsMap[key].revenue += q * p
+          })
+        }
       }
     })
 
@@ -321,6 +363,37 @@ export function ShopAccountingReport({
       ? Math.round((totalKitchenPrepCost / totalSalesCa) * 100)
       : 0
 
+    // Clôtures Z de la période sélectionnée (suivi des écarts de caisse)
+    const now = new Date()
+    const todayStr = new Intl.DateTimeFormat('fr-CA', {
+      timeZone: 'Africa/Porto-Novo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now)
+    const sevenDaysAgo = new Date(now)
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    const sevenDaysCutoff = new Intl.DateTimeFormat('fr-CA', {
+      timeZone: 'Africa/Porto-Novo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(sevenDaysAgo)
+
+    const periodClosings = cashClosings.filter((c) => {
+      if (!c.date) return false
+      if (period === 'all') return true
+      if (period === 'today') return c.date === todayStr
+      if (period === '7days') return c.date >= sevenDaysCutoff
+      if (period === 'month') return c.date.startsWith(selectedMonth)
+      return true
+    })
+    const closingsCount = periodClosings.length
+    const totalCashDifference = periodClosings.reduce((sum, c) => sum + Math.round(Number(c.difference || 0)), 0)
+    const topProducts = Object.values(topProductsMap)
+      .sort((a, b) => b.revenue - a.revenue || b.qty - a.qty)
+      .slice(0, 5)
+
     return {
       totalSalesCa,
       totalCashReceived,
@@ -328,6 +401,11 @@ export function ShopAccountingReport({
       totalStockPurchases,
       totalGeneralExpenses,
       totalSupplierPayments,
+      ownerInjections,
+      ownerWithdrawals,
+      closingsCount,
+      totalCashDifference,
+      topProducts,
       totalAllExpenses: totalStockPurchases + totalGeneralExpenses,
       costOfGoodsSold,
       trackedSalesCa,
@@ -351,7 +429,7 @@ export function ShopAccountingReport({
           : 0
       })).sort((a, b) => b.amount - a.amount),
     }
-  }, [filteredSales, products, sales, isResto])
+  }, [filteredSales, products, sales, isResto, cashClosings, period, selectedMonth])
 
   const activePeriodLabel =
     period === 'all'
@@ -395,6 +473,11 @@ export function ShopAccountingReport({
       totalStockSalesValue: accounting.totalStockSalesValue,
       allTimeUnpaidDebts: accounting.allTimeUnpaidDebts,
       allTimeSupplierDebts: accounting.allTimeSupplierDebts,
+      ownerInjections: accounting.ownerInjections,
+      ownerWithdrawals: accounting.ownerWithdrawals,
+      closingsCount: accounting.closingsCount,
+      totalCashDifference: accounting.totalCashDifference,
+      topProducts: accounting.topProducts,
       expenseCategoryBreakdown: accounting.expenseCategoryBreakdown,
       previousPeriodLabel: previousMonthSummary?.hasData ? previousMonthSummary.label : undefined,
       previousCa: previousMonthSummary?.hasData ? previousMonthSummary.ca : undefined,
@@ -803,6 +886,44 @@ export function ShopAccountingReport({
                 <span className="text-base font-semibold text-purple-900 tabular-nums">{formatPrice(accounting.allTimeSupplierDebts)}</span>
               </div>
             )}
+
+            {(accounting.ownerInjections > 0 || accounting.ownerWithdrawals > 0) && (
+              <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-stone-900">Apports / Prélèvements gérant (Hors charges) :</span>
+                  <p className="text-[10px] text-stone-600 tabular-nums">
+                    Apports : +{formatPrice(accounting.ownerInjections)} • Retraits : -{formatPrice(accounting.ownerWithdrawals)}
+                  </p>
+                </div>
+                <span className="text-sm font-semibold text-stone-900 tabular-nums">
+                  {accounting.ownerInjections - accounting.ownerWithdrawals >= 0 ? '+' : ''}
+                  {formatPrice(accounting.ownerInjections - accounting.ownerWithdrawals)}
+                </span>
+              </div>
+            )}
+
+            {accounting.closingsCount > 0 && (
+              <div className={`p-2.5 rounded-xl flex items-center justify-between gap-2 border ${
+                accounting.totalCashDifference < 0
+                  ? 'bg-rose-50 border-rose-200'
+                  : 'bg-emerald-50/70 border-emerald-200'
+              }`}>
+                <div>
+                  <span className="text-xs font-bold text-stone-900">
+                    Contrôle Clôtures Z ({accounting.closingsCount} clôture{accounting.closingsCount > 1 ? 's' : ''}) :
+                  </span>
+                  <p className="text-[10px] text-stone-600">
+                    Écart cumulé entre caisse théorique et espèces comptées
+                  </p>
+                </div>
+                <span className={`text-sm font-bold tabular-nums ${
+                  accounting.totalCashDifference < 0 ? 'text-rose-700' : 'text-emerald-800'
+                }`}>
+                  {accounting.totalCashDifference > 0 ? '+' : ''}
+                  {formatPrice(accounting.totalCashDifference)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -880,6 +1001,16 @@ export function ShopAccountingReport({
                 </div>
                 <span className={`font-bold tabular-nums ${accounting.realProfit >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
                   {accounting.realProfit >= 0 ? `+${formatPrice(accounting.realProfit)}` : formatPrice(accounting.realProfit)}
+                </span>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-lime-900">104</span>
+                  <span className="text-stone-800 font-sans font-medium">Apports / Prélèvements de l&apos;exploitant (hors charges)</span>
+                </div>
+                <span className="font-bold text-stone-800 tabular-nums">
+                  {accounting.ownerInjections - accounting.ownerWithdrawals >= 0 ? '+' : ''}
+                  {formatPrice(accounting.ownerInjections - accounting.ownerWithdrawals)}
                 </span>
               </div>
             </div>

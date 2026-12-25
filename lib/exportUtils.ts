@@ -565,6 +565,11 @@ export interface MonthlyAccountingPdfInput {
   totalStockSalesValue: number
   allTimeUnpaidDebts: number
   allTimeSupplierDebts: number
+  ownerInjections: number
+  ownerWithdrawals: number
+  closingsCount: number
+  totalCashDifference: number
+  topProducts: Array<{ name: string; qty: number; revenue: number }>
   expenseCategoryBreakdown: Array<{ category: string; amount: number; percentage: number }>
   previousPeriodLabel?: string
   previousCa?: number
@@ -621,6 +626,21 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
           )
           .join('')
       : `<tr><td colspan="3" style="padding:10px;color:#78716c;font-style:italic;text-align:center;">Aucune charge ou achat enregistré sur cette période.</td></tr>`
+
+  const topProductsRows =
+    data.topProducts.length > 0
+      ? data.topProducts
+          .map(
+            (p, idx) => `
+          <tr>
+            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">#${idx + 1}</td>
+            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;font-weight:600;">${escapeHtml(p.name)}</td>
+            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;">${p.qty}</td>
+            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#064e3b;">${fmt(p.revenue)}</td>
+          </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="4" style="padding:10px;color:#78716c;font-style:italic;text-align:center;">Aucun article détaillé enregistré sur cette période.</td></tr>`
 
   const printWindow = window.open('', '_blank')
   if (!printWindow) {
@@ -697,37 +717,43 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
     </div>
   </div>
 
-  <h2>1. Compte de Résultat de la Période</h2>
+  <h2>1. Compte de Résultat de la Période (OHADA / SYSCOHADA)</h2>
   <table>
     <thead>
       <tr>
+        <th style="width:70px;">Compte</th>
         <th>Poste Comptable</th>
         <th style="text-align:right;">Montant</th>
       </tr>
     </thead>
     <tbody>
       <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">701</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;"><strong>Chiffre d'affaires total</strong> (ventes comptant + crédits)</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#1e3a8a;">+${fmt(data.totalSalesCa)}</td>
       </tr>
       ${
         !data.isResto && data.trackedSalesCa > 0
           ? `<tr>
+              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">601</td>
               <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Coût d'achat des marchandises vendues (COGS suivi)</td>
               <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#9f1239;">-${fmt(data.costOfGoodsSold)}</td>
             </tr>`
           : `<tr>
+              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">601</td>
               <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">${data.isResto ? 'Achats marché, provisions & boissons' : 'Achats de marchandises / réapprovisionnement'}</td>
               <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#9f1239;">-${fmt(data.totalStockPurchases)}</td>
             </tr>`
       }
       <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">62-66</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Charges générales d'exploitation (loyer, électricité, transport, etc.)</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#9f1239;">-${fmt(data.totalGeneralExpenses)}</td>
       </tr>
       ${
         data.totalSupplierPayments > 0
           ? `<tr>
+              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#6d28d9;">401</td>
               <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;"><em>Pour mémoire : Règlements fournisseurs décaissés</em></td>
               <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#6d28d9;">${fmt(data.totalSupplierPayments)}</td>
             </tr>`
@@ -738,7 +764,7 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
 
   <div class="result-box">
     <div>
-      <div style="font-family:monospace;font-size:12px;font-weight:700;color:${profitColor};text-transform:uppercase;">Résultat Net Estimé (${safePeriod})</div>
+      <div style="font-family:monospace;font-size:12px;font-weight:700;color:${profitColor};text-transform:uppercase;">Compte 12 • Résultat Net Estimé (${safePeriod})</div>
       <div style="font-size:12px;color:#57534e;margin-top:2px;">Marge nette : <strong>${data.profitMarginPercent}%</strong></div>
     </div>
     <div style="font-family:monospace;font-size:24px;font-weight:800;color:${profitColor};">
@@ -746,7 +772,20 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
     </div>
   </div>
 
-  <h2>2. Ventilation des Dépenses & Achats</h2>
+  <h2>2. Top 5 des Articles les Plus Vendus (${safePeriod})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:48px;">Rang</th>
+        <th>Article</th>
+        <th style="text-align:right;">Qté</th>
+        <th style="text-align:right;">Chiffre d'affaires</th>
+      </tr>
+    </thead>
+    <tbody>${topProductsRows}</tbody>
+  </table>
+
+  <h2>3. Ventilation des Dépenses & Achats (Classe 6)</h2>
   <table>
     <thead>
       <tr>
@@ -758,24 +797,45 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
     <tbody>${expenseRows}</tbody>
   </table>
 
-  <h2>3. Situation Patrimoniale & Créances (À date)</h2>
+  <h2>4. Situation Patrimoniale, Prélèvements & Contrôle Caisse (OHADA)</h2>
   <table>
+    <thead>
+      <tr>
+        <th style="width:70px;">Compte</th>
+        <th>Poste</th>
+        <th style="text-align:right;">Montant</th>
+      </tr>
+    </thead>
     <tbody>
       <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Valeur d'achat du stock en magasin / réserve</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">57</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Trésorerie encaissée sur la période</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#065f46;">${fmt(data.totalCashReceived)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">31</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Stock en magasin / réserve (valeur achat • revente : ${fmt(data.totalStockSalesValue)})</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;">${fmt(data.totalStockPurchaseValue)}</td>
       </tr>
       <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Valeur marchande potentielle du stock (revente)</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#1e3a8a;">${fmt(data.totalStockSalesValue)}</td>
-      </tr>
-      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#b45309;">411</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Crédits clients encore dehors (à recouvrer)</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#b45309;">${fmt(data.allTimeUnpaidDebts)}</td>
       </tr>
       <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">401</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Dettes fournisseurs restantes (à régler)</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#9f1239;">${fmt(data.allTimeSupplierDebts)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#57534e;">104</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Apports / Prélèvements du gérant (hors charges) : +${fmt(data.ownerInjections)} / -${fmt(data.ownerWithdrawals)}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#1c1917;">${data.ownerInjections - data.ownerWithdrawals >= 0 ? '+' : ''}${fmt(data.ownerInjections - data.ownerWithdrawals)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#57534e;">Z</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Contrôle Clôtures Z de la période (${data.closingsCount} clôture${data.closingsCount > 1 ? 's' : ''}) — Écart cumulé</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:${data.totalCashDifference < 0 ? '#be123c' : '#065f46'};">${data.totalCashDifference > 0 ? '+' : ''}${fmt(data.totalCashDifference)}</td>
       </tr>
     </tbody>
   </table>
