@@ -578,282 +578,363 @@ export interface MonthlyAccountingPdfInput {
 }
 
 /**
- * Génère et ouvre une fiche officielle A4 "Bilan Comptable Mensuel" prête à imprimer ou enregistrer en PDF.
+ * Génère et télécharge directement un vrai fichier PDF A4 "Bilan Comptable Mensuel" (sans pop-up).
+ * Utilise jsPDF chargé dynamiquement pour ne pas alourdir le bundle initial et garantir 100 % de compatibilité mobile/PWA/PC.
  */
-export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
+export async function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput): Promise<void> {
   if (typeof window === 'undefined') return
 
-  const escapeHtml = (value: unknown): string =>
-    String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
 
-  const fmt = (n: number) =>
-    new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0)) + ' FCFA'
+  const pageW = 210
+  const pageH = 297
+  const margin = 14
+  const contentW = pageW - margin * 2
 
-  const safeShop = escapeHtml(data.shopName || 'Ma Boutique')
-  const safePeriod = escapeHtml(data.periodLabel)
-  const logoUrl = `${window.location.origin}/icon-192.png`
-  const generatedAt = new Date().toLocaleDateString('fr-FR', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  })
+  // Normalise les espaces insécables (\u202f, \u00a0) que la police Helvetica intégrée de jsPDF ne gère pas
+  const cleanStr = (s: unknown): string =>
+    String(s ?? '')
+      .replace(/[\u00a0\u202f]/g, ' ')
+      .replace(/[’‘]/g, "'")
+      .replace(/[«»]/g, '"')
+      .replace(/[–—]/g, '-')
 
-  const caDeltaHtml =
+  const fmt = (n: number): string =>
+    cleanStr(
+      new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0))
+    ) + ' FCFA'
+
+  const generatedAt = cleanStr(
+    new Date().toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    })
+  )
+
+  const checkPageBreak = (neededH: number) => {
+    if (y + neededH > pageH - 22) {
+      doc.addPage()
+      y = 16
+    }
+  }
+
+  // Helper pour dessiner le vrai logo vectoriel Cahier Numérique dans le PDF
+  const drawPdfLogo = (lx: number, ly: number, size: number) => {
+    doc.setFillColor(255, 255, 255)
+    doc.roundedRect(lx, ly, size, size, size * 0.22, size * 0.22, 'F')
+    const s = size / 120
+    const ox = lx + size * 0.2
+    const oy = ly + size * 0.16
+    // Tranche noire
+    doc.setFillColor(17, 17, 17)
+    doc.roundedRect(ox, oy, 38 * s, 82 * s, 8 * s, 8 * s, 'F')
+    // 3 trous blancs
+    doc.setFillColor(255, 255, 255)
+    ;[20, 41, 62].forEach((cy) => {
+      doc.circle(ox + 9.5 * s, oy + cy * s, 3 * s, 'F')
+    })
+    // Pixels émeraude (#0E8F6E)
+    doc.setFillColor(14, 143, 110)
+    ;[0, 12.5, 25, 37.5, 50, 62.5].forEach((ry) => {
+      doc.rect(ox + 43 * s, oy + ry * s, 8.5 * s, 8.5 * s, 'F')
+    })
+    ;[1, 13.5, 26, 38.5, 51].forEach((ry) => {
+      doc.rect(ox + 55.5 * s, oy + ry * s, 6.2 * s, 6.2 * s, 'F')
+    })
+    ;[2, 14.5].forEach((ry) => {
+      doc.rect(ox + 65.5 * s, oy + ry * s, 4.2 * s, 4.2 * s, 'F')
+    })
+  }
+
+  // ── 1. EN-TÊTE ÉMERAUDE & OR ──
+  let y = 12
+  const headerH = 32
+  doc.setFillColor(6, 78, 59) // #064e3b
+  doc.roundedRect(margin, y, contentW, headerH, 4, 4, 'F')
+  // Liseré Or en bas de l'en-tête
+  doc.setFillColor(245, 158, 11) // #f59e0b
+  doc.rect(margin, y + headerH - 1.8, contentW, 1.8, 'F')
+
+  // Badge type à gauche
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.setTextColor(253, 230, 138)
+  doc.text(
+    cleanStr(`BILAN COMPTABLE  |  ${data.isResto ? 'CAFETERIA / RESTO' : 'COMMERCE & BOUTIQUE'}`),
+    margin + 6,
+    y + 8
+  )
+
+  // Nom de la boutique
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(18)
+  doc.setTextColor(255, 255, 255)
+  doc.text(cleanStr(data.shopName || 'Ma Boutique').slice(0, 32), margin + 6, y + 17.5)
+
+  // Période + nb opérations
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(167, 243, 208)
+  doc.text(
+    cleanStr(`Periode : ${data.periodLabel}  •  ${data.operationsCount} operation(s)`),
+    margin + 6,
+    y + 25.5
+  )
+
+  // Vrai logo + marque à droite
+  const brandBoxW = 46
+  const brandBoxX = margin + contentW - brandBoxW - 5
+  doc.setFillColor(4, 61, 46)
+  doc.setDrawColor(245, 158, 11)
+  doc.setLineWidth(0.4)
+  doc.roundedRect(brandBoxX, y + 5, brandBoxW, 10, 5, 5, 'FD')
+  drawPdfLogo(brandBoxX + 1.8, y + 6.4, 7.2)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  doc.setTextColor(253, 230, 138)
+  doc.text('CAHIER NUMERIQUE', brandBoxX + 11, y + 11.2)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(209, 250, 229)
+  doc.text(cleanStr(`Edite le ${generatedAt}`), margin + contentW - 5, y + 25.5, { align: 'right' })
+
+  // ── 2. LES 3 CARTES KPI ──
+  y += headerH + 6
+  const kpiGap = 4
+  const kpiW = (contentW - kpiGap * 2) / 3
+  const kpiH = 21
+
+  const caSub =
     data.previousPeriodLabel && typeof data.previousCa === 'number' && data.previousCa > 0
       ? (() => {
           const pct = Math.round(((data.totalSalesCa - data.previousCa) / data.previousCa) * 100)
-          const sign = pct >= 0 ? '+' : ''
-          const color = pct >= 0 ? '#065f46' : '#be123c'
-          return `<span style="font-size:11px;font-weight:700;color:${color};">(${sign}${pct}% vs ${escapeHtml(data.previousPeriodLabel)})</span>`
+          return cleanStr(`${pct >= 0 ? '+' : ''}${pct}% vs ${data.previousPeriodLabel}`)
         })()
-      : ''
+      : 'Ventes cash + credits'
 
-  const expenseRows =
-    data.expenseCategoryBreakdown.length > 0
-      ? data.expenseCategoryBreakdown
-          .map(
-            (e) => `
-          <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">${escapeHtml(e.category)}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;">${e.percentage}%</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#9f1239;">${fmt(e.amount)}</td>
-          </tr>`
-          )
-          .join('')
-      : `<tr><td colspan="3" style="padding:10px;color:#78716c;font-style:italic;text-align:center;">Aucune charge ou achat enregistré sur cette période.</td></tr>`
+  const kpis = [
+    { label: "CHIFFRE D'AFFAIRES", val: fmt(data.totalSalesCa), sub: caSub, color: [30, 58, 138] as [number, number, number] },
+    { label: 'ENCAISSEMENTS REELS', val: fmt(data.totalCashReceived), sub: 'Argent entre en caisse', color: [6, 95, 70] as [number, number, number] },
+    { label: 'DEPENSES & ACHATS', val: fmt(data.totalStockPurchases + data.totalGeneralExpenses), sub: 'Achats + charges', color: [159, 18, 57] as [number, number, number] },
+  ]
 
-  const topProductsRows =
-    data.topProducts.length > 0
-      ? data.topProducts
-          .map(
-            (p, idx) => `
-          <tr>
-            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">#${idx + 1}</td>
-            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;font-weight:600;">${escapeHtml(p.name)}</td>
-            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;">${p.qty}</td>
-            <td style="padding:7px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#064e3b;">${fmt(p.revenue)}</td>
-          </tr>`
-          )
-          .join('')
-      : `<tr><td colspan="4" style="padding:10px;color:#78716c;font-style:italic;text-align:center;">Aucun article détaillé enregistré sur cette période.</td></tr>`
+  kpis.forEach((k, idx) => {
+    const kx = margin + idx * (kpiW + kpiGap)
+    doc.setFillColor(250, 247, 240)
+    doc.setDrawColor(231, 220, 197)
+    doc.setLineWidth(0.4)
+    doc.roundedRect(kx, y, kpiW, kpiH, 3, 3, 'FD')
 
-  const printWindow = window.open('', '_blank')
-  if (!printWindow) {
-    alert("Votre navigateur a bloqué l'ouverture de la fenêtre d'impression. Autorisez les pop-ups pour exporter le bilan PDF.")
-    return
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.2)
+    doc.setTextColor(120, 113, 108)
+    doc.text(k.label, kx + 4, y + 6)
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(12.5)
+    doc.setTextColor(k.color[0], k.color[1], k.color[2])
+    doc.text(k.val, kx + 4, y + 13.5)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(120, 113, 108)
+    doc.text(k.sub, kx + 4, y + 18.5)
+  })
+
+  y += kpiH + 8
+
+  // Helper de titre de section
+  const drawSectionTitle = (title: string) => {
+    checkPageBreak(16)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9.5)
+    doc.setTextColor(6, 78, 59)
+    doc.text(cleanStr(title), margin, y)
+    y += 2
+    doc.setDrawColor(214, 197, 163)
+    doc.setLineWidth(0.5)
+    doc.line(margin, y, margin + contentW, y)
+    y += 4.5
   }
 
-  const profitColor = data.realProfit >= 0 ? '#064e3b' : '#9f1239'
-  const profitBg = data.realProfit >= 0 ? '#ecfdf5' : '#fff1f2'
-  const profitBorder = data.realProfit >= 0 ? '#059669' : '#f43f5e'
+  // Helper de ligne de tableau à 3 colonnes (Compte, Libellé, Montant)
+  const drawAccountRow = (
+    code: string,
+    label: string,
+    val: string,
+    valColor: [number, number, number] = [28, 25, 23],
+    shaded = false
+  ) => {
+    checkPageBreak(8)
+    if (shaded) {
+      doc.setFillColor(250, 248, 243)
+      doc.rect(margin, y - 4.5, contentW, 7, 'F')
+    }
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(6, 78, 59)
+    doc.text(cleanStr(code), margin + 2, y)
 
-  printWindow.document.write(`<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <title>Bilan Comptable — ${safeShop} — ${safePeriod}</title>
-  <style>
-    @page { size: A4; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1c1917; background: #fff; margin: 0; padding: 0; }
-    .header { background: linear-gradient(135deg, #043d2e, #065f46); color: #fff; border-radius: 14px; padding: 20px 24px; border-bottom: 4px solid #f59e0b; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-    .badge { display: inline-block; background: rgba(245,158,11,0.2); border: 1px solid #fbbf24; color: #fde68a; font-family: monospace; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
-    .kpi { background: #faf7f0; border: 1px solid #e7dcc5; border-radius: 12px; padding: 12px 14px; }
-    .kpi-label { font-size: 11px; font-family: monospace; font-weight: 700; color: #78716c; text-transform: uppercase; }
-    .kpi-val { font-size: 20px; font-family: monospace; font-weight: 800; color: #1c1917; margin-top: 4px; }
-    h2 { font-size: 13px; font-family: monospace; text-transform: uppercase; letter-spacing: 0.05em; color: #064e3b; margin: 20px 0 8px; padding-bottom: 5px; border-bottom: 2px solid #e7dcc5; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; font-size: 11px; font-family: monospace; text-transform: uppercase; color: #57534e; background: #faf5e8; padding: 8px 10px; border-bottom: 1.5px solid #d6c5a3; }
-    .result-box { margin-top: 14px; background: ${profitBg}; border: 2px solid ${profitBorder}; border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
-    .footer { margin-top: 28px; padding-top: 14px; border-top: 1.5px dashed #d6c5a3; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; color: #57534e; }
-    .sig-box { width: 220px; text-align: center; }
-    .sig-line { height: 52px; border-bottom: 1px solid #a8a29e; margin-bottom: 6px; }
-    .brand-pill { display: inline-block; background: #064e3b; color: #fde68a; border: 1px solid #f59e0b; font-family: monospace; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-top: 6px; }
-    @media print { .no-print { display: none !important; } }
-  </style>
-</head>
-<body>
-  <div class="no-print" style="background:#faf5e8;padding:10px 16px;border-bottom:1px solid #e7dcc5;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-    <span style="font-size:13px;font-weight:600;color:#064e3b;">Aperçu du Bilan Comptable — Prêt pour impression ou « Enregistrer en PDF »</span>
-    <button onclick="window.print()" style="background:#064e3b;color:#fde68a;border:none;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer;">Imprimer / Sauvegarder PDF</button>
-  </div>
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(28, 25, 23)
+    doc.text(cleanStr(label).slice(0, 68), margin + 18, y)
 
-  <div class="header">
-    <div>
-      <div class="badge">BILAN COMPTABLE • ${data.isResto ? 'CAFÉTÉRIA / RESTO' : 'COMMERCE & BOUTIQUE'}</div>
-      <h1 style="margin:8px 0 4px;font-size:24px;letter-spacing:-0.02em;">${safeShop}</h1>
-      <div style="font-family:monospace;font-size:13px;color:#a7f3d0;">Période : <strong>${safePeriod}</strong> • ${data.operationsCount} opération(s)</div>
-    </div>
-    <div style="text-align:right;">
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.12);border:1px solid #fbbf24;padding:4px 10px 4px 5px;border-radius:999px;">
-        <img src="${logoUrl}" alt="Cahier Numérique" style="width:22px;height:22px;border-radius:6px;background:#fff;padding:1px;" />
-        <span style="font-family:monospace;font-size:11px;font-weight:700;color:#fde68a;letter-spacing:0.04em;">CAHIER NUMÉRIQUE</span>
-      </div>
-      <div style="font-family:monospace;font-size:11px;color:#d1fae5;margin-top:8px;">Édité le ${escapeHtml(generatedAt)}</div>
-    </div>
-  </div>
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.8)
+    doc.setTextColor(valColor[0], valColor[1], valColor[2])
+    doc.text(cleanStr(val), margin + contentW - 2, y, { align: 'right' })
 
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-label">Chiffre d'Affaires</div>
-      <div class="kpi-val" style="color:#1e3a8a;">${fmt(data.totalSalesCa)}</div>
-      <div style="margin-top:3px;">${caDeltaHtml || '<span style="font-size:11px;color:#78716c;">Ventes cash + crédits</span>'}</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Encaissements Réels</div>
-      <div class="kpi-val" style="color:#065f46;">${fmt(data.totalCashReceived)}</div>
-      <div style="font-size:11px;color:#78716c;margin-top:3px;">Argent effectivement entré</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Dépenses & Achats</div>
-      <div class="kpi-val" style="color:#9f1239;">${fmt(data.totalStockPurchases + data.totalGeneralExpenses)}</div>
-      <div style="font-size:11px;color:#78716c;margin-top:3px;">Achats + charges d'exploitation</div>
-    </div>
-  </div>
+    doc.setDrawColor(238, 231, 215)
+    doc.setLineWidth(0.25)
+    doc.line(margin, y + 2.3, margin + contentW, y + 2.3)
+    y += 7
+  }
 
-  <h2>1. Compte de Résultat de la Période (OHADA / SYSCOHADA)</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:70px;">Compte</th>
-        <th>Poste Comptable</th>
-        <th style="text-align:right;">Montant</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">701</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;"><strong>Chiffre d'affaires total</strong> (ventes comptant + crédits)</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#1e3a8a;">+${fmt(data.totalSalesCa)}</td>
-      </tr>
-      ${
-        !data.isResto && data.trackedSalesCa > 0
-          ? `<tr>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">601</td>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Coût d'achat des marchandises vendues (COGS suivi)</td>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#9f1239;">-${fmt(data.costOfGoodsSold)}</td>
-            </tr>`
-          : `<tr>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">601</td>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">${data.isResto ? 'Achats marché, provisions & boissons' : 'Achats de marchandises / réapprovisionnement'}</td>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#9f1239;">-${fmt(data.totalStockPurchases)}</td>
-            </tr>`
-      }
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">62-66</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Charges générales d'exploitation (loyer, électricité, transport, etc.)</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#9f1239;">-${fmt(data.totalGeneralExpenses)}</td>
-      </tr>
-      ${
-        data.totalSupplierPayments > 0
-          ? `<tr>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#6d28d9;">401</td>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;"><em>Pour mémoire : Règlements fournisseurs décaissés</em></td>
-              <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;color:#6d28d9;">${fmt(data.totalSupplierPayments)}</td>
-            </tr>`
-          : ''
-      }
-    </tbody>
-  </table>
+  // ── 3. COMPTE DE RÉSULTAT (OHADA / SYSCOHADA) ──
+  drawSectionTitle('1. COMPTE DE RESULTAT DE LA PERIODE (OHADA / SYSCOHADA)')
+  drawAccountRow('701', "Chiffre d'affaires total (ventes comptant + credits)", `+${fmt(data.totalSalesCa)}`, [30, 58, 138], false)
+  if (!data.isResto && data.trackedSalesCa > 0) {
+    drawAccountRow('601', "Cout d'achat des marchandises vendues (COGS suivi)", `-${fmt(data.costOfGoodsSold)}`, [159, 18, 57], true)
+  } else {
+    drawAccountRow(
+      '601',
+      data.isResto ? 'Achats marche, provisions & boissons' : 'Achats de marchandises / reapprovisionnement',
+      `-${fmt(data.totalStockPurchases)}`,
+      [159, 18, 57],
+      true
+    )
+  }
+  drawAccountRow('62-66', "Charges generales d'exploitation (loyer, energie, personnel...)", `-${fmt(data.totalGeneralExpenses)}`, [159, 18, 57], false)
+  if (data.totalSupplierPayments > 0) {
+    drawAccountRow('401', 'Pour memoire : Reglements fournisseurs decaisses', fmt(data.totalSupplierPayments), [109, 40, 217], true)
+  }
 
-  <div class="result-box">
-    <div>
-      <div style="font-family:monospace;font-size:12px;font-weight:700;color:${profitColor};text-transform:uppercase;">Compte 12 • Résultat Net Estimé (${safePeriod})</div>
-      <div style="font-size:12px;color:#57534e;margin-top:2px;">Marge nette : <strong>${data.profitMarginPercent}%</strong></div>
-    </div>
-    <div style="font-family:monospace;font-size:24px;font-weight:800;color:${profitColor};">
-      ${data.realProfit >= 0 ? '+' : ''}${fmt(data.realProfit)}
-    </div>
-  </div>
+  // Encadré Résultat Net (Compte 12)
+  y += 2
+  checkPageBreak(18)
+  const isPos = data.realProfit >= 0
+  doc.setFillColor(isPos ? 236 : 255, isPos ? 253 : 241, isPos ? 245 : 242)
+  doc.setDrawColor(isPos ? 5 : 225, isPos ? 150 : 29, isPos ? 105 : 72)
+  doc.setLineWidth(0.7)
+  doc.roundedRect(margin, y, contentW, 14, 3, 3, 'FD')
 
-  <h2>2. Top 5 des Articles les Plus Vendus (${safePeriod})</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:48px;">Rang</th>
-        <th>Article</th>
-        <th style="text-align:right;">Qté</th>
-        <th style="text-align:right;">Chiffre d'affaires</th>
-      </tr>
-    </thead>
-    <tbody>${topProductsRows}</tbody>
-  </table>
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.5)
+  doc.setTextColor(isPos ? 6 : 159, isPos ? 78 : 18, isPos ? 59 : 57)
+  doc.text(cleanStr(`COMPTE 12 • RESULTAT NET ESTIME (${data.periodLabel.toUpperCase()})`), margin + 5, y + 6)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(87, 83, 78)
+  doc.text(`Marge nette : ${data.profitMarginPercent}%`, margin + 5, y + 11)
 
-  <h2>3. Ventilation des Dépenses & Achats (Classe 6)</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Catégorie</th>
-        <th style="text-align:right;">Part</th>
-        <th style="text-align:right;">Montant</th>
-      </tr>
-    </thead>
-    <tbody>${expenseRows}</tbody>
-  </table>
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(14)
+  doc.setTextColor(isPos ? 6 : 159, isPos ? 78 : 18, isPos ? 59 : 57)
+  doc.text(`${isPos ? '+' : ''}${fmt(data.realProfit)}`, margin + contentW - 5, y + 9.5, { align: 'right' })
+  y += 21
 
-  <h2>4. Situation Patrimoniale, Prélèvements & Contrôle Caisse (OHADA)</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:70px;">Compte</th>
-        <th>Poste</th>
-        <th style="text-align:right;">Montant</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">57</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Trésorerie encaissée sur la période</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#065f46;">${fmt(data.totalCashReceived)}</td>
-      </tr>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#064e3b;">31</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Stock en magasin / réserve (valeur achat • revente : ${fmt(data.totalStockSalesValue)})</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;">${fmt(data.totalStockPurchaseValue)}</td>
-      </tr>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#b45309;">411</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Crédits clients encore dehors (à recouvrer)</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#b45309;">${fmt(data.allTimeUnpaidDebts)}</td>
-      </tr>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#9f1239;">401</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Dettes fournisseurs restantes (à régler)</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#9f1239;">${fmt(data.allTimeSupplierDebts)}</td>
-      </tr>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#57534e;">104</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Apports / Prélèvements du gérant (hors charges) : +${fmt(data.ownerInjections)} / -${fmt(data.ownerWithdrawals)}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:#1c1917;">${data.ownerInjections - data.ownerWithdrawals >= 0 ? '+' : ''}${fmt(data.ownerInjections - data.ownerWithdrawals)}</td>
-      </tr>
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;font-family:monospace;font-weight:700;color:#57534e;">Z</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;">Contrôle Clôtures Z de la période (${data.closingsCount} clôture${data.closingsCount > 1 ? 's' : ''}) — Écart cumulé</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e7dcc5;text-align:right;font-family:monospace;font-weight:700;color:${data.totalCashDifference < 0 ? '#be123c' : '#065f46'};">${data.totalCashDifference > 0 ? '+' : ''}${fmt(data.totalCashDifference)}</td>
-      </tr>
-    </tbody>
-  </table>
+  // ── 4. TOP 5 DES ARTICLES LES PLUS VENDUS ──
+  drawSectionTitle(`2. TOP 5 DES ARTICLES LES PLUS VENDUS (${data.periodLabel.toUpperCase()})`)
+  if (data.topProducts.length > 0) {
+    data.topProducts.forEach((p, idx) => {
+      drawAccountRow(
+        `#${idx + 1}`,
+        `${p.name}  (${p.qty} vendu${p.qty > 1 ? 's' : ''})`,
+        fmt(p.revenue),
+        [6, 78, 59],
+        idx % 2 === 1
+      )
+    })
+  } else {
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(8.5)
+    doc.setTextColor(120, 113, 108)
+    doc.text('Aucun article detaille enregistre sur cette periode.', margin + 2, y)
+    y += 7
+  }
+  y += 3
 
-  <div class="footer">
-    <div>
-      <div>Document de gestion interne établi le ${escapeHtml(generatedAt)}.</div>
-      <div style="display:inline-flex;align-items:center;gap:8px;background:#064e3b;color:#fde68a;border:1px solid #f59e0b;font-family:monospace;font-size:11px;font-weight:700;padding:4px 12px 4px 6px;border-radius:999px;margin-top:6px;">
-        <img src="${logoUrl}" alt="" style="width:18px;height:18px;border-radius:4px;background:#fff;" />
-        <span>Propulsé et certifié par CAHIER NUMÉRIQUE</span>
-      </div>
-    </div>
-    <div class="sig-box">
-      <div class="sig-line"></div>
-      <div style="font-family:monospace;font-size:11px;font-weight:700;">Signature & Cachet du Gérant</div>
-    </div>
-  </div>
-</body>
-</html>`)
-  printWindow.document.close()
+  // ── 5. VENTILATION DES DÉPENSES (CLASSE 6) ──
+  drawSectionTitle('3. VENTILATION DES DEPENSES & ACHATS (CLASSE 6)')
+  if (data.expenseCategoryBreakdown.length > 0) {
+    data.expenseCategoryBreakdown.slice(0, 8).forEach((e, idx) => {
+      drawAccountRow(`${e.percentage}%`, e.category, fmt(e.amount), [159, 18, 57], idx % 2 === 1)
+    })
+  } else {
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(8.5)
+    doc.setTextColor(120, 113, 108)
+    doc.text('Aucune depense enregistree sur cette periode.', margin + 2, y)
+    y += 7
+  }
+  y += 3
+
+  // ── 6. SITUATION PATRIMONIALE, PRÉLÈVEMENTS & CONTRÔLE CAISSE ──
+  drawSectionTitle('4. SITUATION PATRIMONIALE, PRELEVEMENTS & CONTROLE CAISSE (OHADA)')
+  drawAccountRow('57', 'Tresorerie encaissee sur la periode', fmt(data.totalCashReceived), [6, 95, 70], false)
+  drawAccountRow(
+    '31',
+    `Stock en magasin / reserve (revente : ${fmt(data.totalStockSalesValue)})`,
+    fmt(data.totalStockPurchaseValue),
+    [28, 25, 23],
+    true
+  )
+  drawAccountRow('411', 'Credits clients encore dehors (a recouvrer)', fmt(data.allTimeUnpaidDebts), [180, 83, 9], false)
+  drawAccountRow('401', 'Dettes fournisseurs restantes (a regler)', fmt(data.allTimeSupplierDebts), [159, 18, 57], true)
+  const netOwner = data.ownerInjections - data.ownerWithdrawals
+  drawAccountRow(
+    '104',
+    `Apports (+${fmt(data.ownerInjections)}) / Prelevements gerant (-${fmt(data.ownerWithdrawals)})`,
+    `${netOwner >= 0 ? '+' : ''}${fmt(netOwner)}`,
+    [28, 25, 23],
+    false
+  )
+  drawAccountRow(
+    'Z',
+    `Controle Clotures Z (${data.closingsCount} cloture${data.closingsCount > 1 ? 's' : ''}) - Ecart cumule`,
+    `${data.totalCashDifference > 0 ? '+' : ''}${fmt(data.totalCashDifference)}`,
+    data.totalCashDifference < 0 ? [190, 18, 60] : [6, 95, 70],
+    true
+  )
+
+  // ── 7. PIED DE PAGE & SIGNATURE DU GÉRANT ──
+  checkPageBreak(28)
+  const footY = Math.max(y + 8, pageH - 32)
+  doc.setDrawColor(214, 197, 163)
+  doc.setLineWidth(0.4)
+  doc.line(margin, footY, margin + contentW, footY)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(87, 83, 78)
+  doc.text(cleanStr(`Document de gestion interne etabli le ${generatedAt}.`), margin, footY + 6)
+
+  // Pilule marque Cahier Numérique avec vrai logo
+  doc.setFillColor(6, 78, 59)
+  doc.setDrawColor(245, 158, 11)
+  doc.roundedRect(margin, footY + 9, 76, 8.5, 4, 4, 'FD')
+  drawPdfLogo(margin + 1.5, footY + 10.2, 6)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  doc.setTextColor(253, 230, 138)
+  doc.text('Propulse et certifie par CAHIER NUMERIQUE', margin + 9.5, footY + 14.5)
+
+  // Bloc Signature & Cachet
+  const sigX = margin + contentW - 56
+  doc.setDrawColor(168, 162, 158)
+  doc.line(sigX, footY + 16, sigX + 56, footY + 16)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.8)
+  doc.setTextColor(87, 83, 78)
+  doc.text('Signature & Cachet du Gerant', sigX + 28, footY + 20.5, { align: 'center' })
+
+  const safeFileShop = (data.shopName || 'Boutique').replace(/[^a-zA-Z0-9_-]+/g, '_')
+  const safeFilePeriod = (data.periodLabel || 'Mois').replace(/[^a-zA-Z0-9_-]+/g, '_')
+  const filename = `Bilan_Comptable_${safeFileShop}_${safeFilePeriod}.pdf`
+
+  doc.save(filename)
 }

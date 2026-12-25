@@ -15,7 +15,8 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
-  Printer
+  Download,
+  Loader2
 } from 'lucide-react'
 import {
   getOfflineProducts,
@@ -91,6 +92,7 @@ export function ShopAccountingReport({
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey())
   const [products, setProducts] = useState<OfflineProduct[]>([])
   const [cashClosings, setCashClosings] = useState<OfflineCashClosing[]>([])
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
 
   // Liste des mois disponibles (mois courant + mois sélectionné + tous les mois ayant des écritures)
   const availableMonths = useMemo(() => {
@@ -453,37 +455,43 @@ export function ShopAccountingReport({
     }
   }
 
-  // Générer la fiche officielle A4 "Bilan Comptable Mensuel / Période"
-  const handleExportAccountingPdf = () => {
-    exportMonthlyAccountingPDF({
-      shopName,
-      periodLabel: activePeriodLabel,
-      isResto,
-      totalSalesCa: accounting.totalSalesCa,
-      totalCashReceived: accounting.totalCashReceived,
-      totalCustomerDebts: accounting.totalCustomerDebts,
-      totalStockPurchases: accounting.totalStockPurchases,
-      totalGeneralExpenses: accounting.totalGeneralExpenses,
-      totalSupplierPayments: accounting.totalSupplierPayments,
-      costOfGoodsSold: accounting.costOfGoodsSold,
-      trackedSalesCa: accounting.trackedSalesCa,
-      realProfit: accounting.realProfit,
-      profitMarginPercent: accounting.profitMarginPercent,
-      totalStockPurchaseValue: accounting.totalStockPurchaseValue,
-      totalStockSalesValue: accounting.totalStockSalesValue,
-      allTimeUnpaidDebts: accounting.allTimeUnpaidDebts,
-      allTimeSupplierDebts: accounting.allTimeSupplierDebts,
-      ownerInjections: accounting.ownerInjections,
-      ownerWithdrawals: accounting.ownerWithdrawals,
-      closingsCount: accounting.closingsCount,
-      totalCashDifference: accounting.totalCashDifference,
-      topProducts: accounting.topProducts,
-      expenseCategoryBreakdown: accounting.expenseCategoryBreakdown,
-      previousPeriodLabel: previousMonthSummary?.hasData ? previousMonthSummary.label : undefined,
-      previousCa: previousMonthSummary?.hasData ? previousMonthSummary.ca : undefined,
-      previousProfit: previousMonthSummary?.hasData ? previousMonthSummary.profit : undefined,
-      operationsCount: filteredSales.length,
-    })
+  // Générer et télécharger directement le vrai fichier PDF A4 "Bilan Comptable"
+  const handleExportAccountingPdf = async () => {
+    if (isGeneratingPdf) return
+    setIsGeneratingPdf(true)
+    try {
+      await exportMonthlyAccountingPDF({
+        shopName,
+        periodLabel: activePeriodLabel,
+        isResto,
+        totalSalesCa: accounting.totalSalesCa,
+        totalCashReceived: accounting.totalCashReceived,
+        totalCustomerDebts: accounting.totalCustomerDebts,
+        totalStockPurchases: accounting.totalStockPurchases,
+        totalGeneralExpenses: accounting.totalGeneralExpenses,
+        totalSupplierPayments: accounting.totalSupplierPayments,
+        costOfGoodsSold: accounting.costOfGoodsSold,
+        trackedSalesCa: accounting.trackedSalesCa,
+        realProfit: accounting.realProfit,
+        profitMarginPercent: accounting.profitMarginPercent,
+        totalStockPurchaseValue: accounting.totalStockPurchaseValue,
+        totalStockSalesValue: accounting.totalStockSalesValue,
+        allTimeUnpaidDebts: accounting.allTimeUnpaidDebts,
+        allTimeSupplierDebts: accounting.allTimeSupplierDebts,
+        ownerInjections: accounting.ownerInjections,
+        ownerWithdrawals: accounting.ownerWithdrawals,
+        closingsCount: accounting.closingsCount,
+        totalCashDifference: accounting.totalCashDifference,
+        topProducts: accounting.topProducts,
+        expenseCategoryBreakdown: accounting.expenseCategoryBreakdown,
+        previousPeriodLabel: previousMonthSummary?.hasData ? previousMonthSummary.label : undefined,
+        previousCa: previousMonthSummary?.hasData ? previousMonthSummary.ca : undefined,
+        previousProfit: previousMonthSummary?.hasData ? previousMonthSummary.profit : undefined,
+        operationsCount: filteredSales.length,
+      })
+    } finally {
+      setIsGeneratingPdf(false)
+    }
   }
 
   return (
@@ -552,163 +560,168 @@ export function ShopAccountingReport({
 
       {/* ── 1b. Barre Sélecteur de Mois Comptable (◀ Décembre 2026 ▶) ── */}
       {period === 'month' && (
-        <div className="bg-[#064e3b] text-white rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-emerald-900">
-          <div className="flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-white/10 text-[#fbbf24]">
-              <Calendar className="w-4 h-4" strokeWidth={1.75} />
-            </span>
-            <div>
-              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-200 font-semibold">
-                Bilan Comptable Mensuel
-              </div>
-              <div className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
-                <span>{formatMonthLabel(selectedMonth)}</span>
-                <span className="text-[11px] font-mono text-emerald-200 font-normal">
-                  ({filteredSales.length} écriture{filteredSales.length > 1 ? 's' : ''})
-                </span>
-                {caEvolutionPct !== null && previousMonthSummary && (
-                  <span
-                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                      caEvolutionPct >= 0
-                        ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
-                        : 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
-                    }`}
-                  >
-                    {caEvolutionPct >= 0 ? `+${caEvolutionPct}%` : `${caEvolutionPct}%`} CA vs {previousMonthSummary.label}
+        <div className="bg-gradient-to-br from-[#043d2e] to-[#065f46] text-white rounded-2xl p-4 shadow-md flex flex-col gap-3 border border-emerald-900">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="p-2 rounded-xl bg-white/10 text-[#fbbf24] flex-shrink-0">
+                <Calendar className="w-4 h-4" strokeWidth={1.75} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[10px] font-mono uppercase tracking-[0.08em] text-emerald-200 font-semibold">
+                  Bilan Comptable Mensuel
+                </div>
+                <div className="text-base font-bold text-white flex items-center gap-2 flex-wrap">
+                  <span>{formatMonthLabel(selectedMonth)}</span>
+                  <span className="text-[11px] font-mono text-emerald-200/90 font-normal">
+                    ({filteredSales.length} écriture{filteredSales.length > 1 ? 's' : ''})
                   </span>
-                )}
+                </div>
               </div>
             </div>
+            {caEvolutionPct !== null && previousMonthSummary && (
+              <span
+                className={`text-[10px] font-mono font-bold px-2 py-1 rounded-full flex-shrink-0 ${
+                  caEvolutionPct >= 0
+                    ? 'bg-emerald-400/20 text-emerald-100 border border-emerald-300/40'
+                    : 'bg-rose-400/20 text-rose-100 border border-rose-300/40'
+                }`}
+              >
+                {caEvolutionPct >= 0 ? `+${caEvolutionPct}%` : `${caEvolutionPct}%`} vs {previousMonthSummary.label.split(' ')[0]}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 self-end sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
-              title="Mois précédent"
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer active:scale-[0.96]"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              aria-label="Choisir le mois comptable"
-              className="px-3 py-1.5 rounded-xl bg-[#faf5e8] text-[#064e3b] font-mono text-xs font-bold border border-[#f59e0b] focus:outline-none cursor-pointer"
-            >
-              {availableMonths.map((mk) => (
-                <option key={mk} value={mk}>
-                  {formatMonthLabel(mk)}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
-              disabled={selectedMonth >= currentMonthKey}
-              title="Mois suivant"
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-white transition-colors cursor-pointer disabled:cursor-not-allowed active:scale-[0.96]"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+                title="Mois précédent"
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer active:scale-[0.96]"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                aria-label="Choisir le mois comptable"
+                className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-[#faf5e8] text-[#064e3b] font-mono text-xs font-bold border border-[#f59e0b] focus:outline-none cursor-pointer"
+              >
+                {availableMonths.map((mk) => (
+                  <option key={mk} value={mk}>
+                    {formatMonthLabel(mk)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+                disabled={selectedMonth >= currentMonthKey}
+                title="Mois suivant"
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-white transition-colors cursor-pointer disabled:cursor-not-allowed active:scale-[0.96]"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleExportAccountingPdf}
-              className="ml-1 px-3 py-1.5 rounded-xl bg-[#f59e0b] hover:bg-amber-400 text-stone-950 font-mono text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.97] transition-colors whitespace-nowrap"
+              disabled={isGeneratingPdf}
+              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#f59e0b] hover:bg-amber-400 text-stone-950 font-mono text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer active:scale-[0.97] transition-colors disabled:opacity-60"
             >
-              <Printer className="w-3.5 h-3.5" strokeWidth={2} />
-              <span>Fiche PDF</span>
+              {isGeneratingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" strokeWidth={2.25} />
+              )}
+              <span>{isGeneratingPdf ? 'Génération…' : 'Télécharger Bilan PDF'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* ── 2. Les 4 Piliers Financiers Majeurs ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* ── 2. Les 4 Piliers Financiers Majeurs (Grille 2×2 sur mobile) ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* CA Total */}
-        <div className="bg-blue-50/90 border border-blue-300/80 rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-blue-900 font-mono text-xs font-semibold">
-            <span>Chiffre d&apos;affaires</span>
-            <span className="p-1.5 bg-blue-200/80 text-blue-900 rounded-xl">
-              <Coins className="w-4 h-4" />
+        <div className="bg-white border border-blue-200 rounded-2xl p-3 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(0,0,0,0.06)]">
+          <div className="flex items-center justify-between text-blue-900 font-mono text-[11px] font-semibold">
+            <span className="truncate">Chiffre d&apos;affaires</span>
+            <span className="p-1.5 bg-blue-50 text-blue-800 rounded-lg flex-shrink-0">
+              <Coins className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-blue-950 font-mono tabular-nums">
+          <div className="text-lg sm:text-2xl font-bold text-blue-950 font-mono tabular-nums tracking-tight">
             {formatPrice(accounting.totalSalesCa)}
           </div>
-          <div className="text-[11px] text-blue-800 font-mono flex items-center justify-between pt-1 border-t border-blue-200">
-            <span>Encaissé réel :</span>
-            <span className="font-semibold tabular-nums">{formatPrice(accounting.totalCashReceived)}</span>
+          <div className="text-[10px] sm:text-[11px] text-stone-600 font-mono flex items-center justify-between pt-1.5 border-t border-stone-100">
+            <span>Encaissé :</span>
+            <span className="font-semibold text-blue-900 tabular-nums">{formatPrice(accounting.totalCashReceived)}</span>
           </div>
         </div>
 
         {/* Dépenses Totales */}
-        <div className="bg-rose-50/90 border border-rose-300/80 rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-rose-900 font-mono text-xs font-semibold">
-            <span>Dépenses &amp; achats</span>
-            <span className="p-1.5 bg-rose-200/80 text-rose-900 rounded-xl">
-              <ArrowDownRight className="w-4 h-4" />
+        <div className="bg-white border border-rose-200 rounded-2xl p-3 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(0,0,0,0.06)]">
+          <div className="flex items-center justify-between text-rose-900 font-mono text-[11px] font-semibold">
+            <span className="truncate">Dépenses &amp; achats</span>
+            <span className="p-1.5 bg-rose-50 text-rose-800 rounded-lg flex-shrink-0">
+              <ArrowDownRight className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-rose-950 font-mono tabular-nums">
+          <div className="text-lg sm:text-2xl font-bold text-rose-950 font-mono tabular-nums tracking-tight">
             {formatPrice(accounting.totalAllExpenses)}
           </div>
-          <div className="text-[11px] text-rose-800 font-mono flex items-center justify-between pt-1 border-t border-rose-200">
-            <span>{isResto ? 'Marché & boissons' : 'Achats stock'} : {formatPrice(accounting.totalStockPurchases)}</span>
+          <div className="text-[10px] sm:text-[11px] text-stone-600 font-mono truncate pt-1.5 border-t border-stone-100">
+            {isResto ? 'Marché' : 'Stock'} : <strong className="text-rose-900 tabular-nums">{formatPrice(accounting.totalStockPurchases)}</strong>
           </div>
         </div>
 
         {/* Bénéfice Net Réalisé (Chiffre phare) */}
-        <div className={`rounded-2xl p-4 space-y-1.5 border ${
+        <div className={`rounded-2xl p-3 sm:p-4 space-y-1.5 border shadow-sm ${
           accounting.realProfit >= 0
             ? 'bg-[#064e3b] border-[#064e3b] text-white'
             : 'bg-rose-900 border-rose-900 text-white'
         }`}>
-          <div className={`flex items-center justify-between font-mono text-xs font-semibold ${
+          <div className={`flex items-center justify-between font-mono text-[11px] font-semibold ${
             accounting.realProfit >= 0 ? 'text-emerald-200' : 'text-rose-200'
           }`}>
-            <span>Bénéfice net réel</span>
-            <span className={`p-1.5 rounded-xl ${
+            <span className="truncate">Bénéfice net</span>
+            <span className={`p-1.5 rounded-lg flex-shrink-0 ${
               accounting.realProfit >= 0 ? 'bg-white/15 text-amber-300' : 'bg-white/15 text-rose-200'
             }`}>
-              <TrendingUp className="w-4 h-4" />
+              <TrendingUp className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-white font-mono tabular-nums">
+          <div className="text-lg sm:text-2xl font-bold text-white font-mono tabular-nums tracking-tight">
             {accounting.realProfit >= 0 ? `+${formatPrice(accounting.realProfit)}` : formatPrice(accounting.realProfit)}
           </div>
-          <div className={`text-[11px] font-mono flex items-center justify-between pt-1 border-t ${
+          <div className={`text-[10px] sm:text-[11px] font-mono flex items-center justify-between pt-1.5 border-t ${
             accounting.realProfit >= 0 ? 'text-emerald-200 border-white/15' : 'text-rose-200 border-white/15'
           }`}>
-            <span>Marge nette :</span>
-            <span className="font-semibold tabular-nums text-white">{accounting.profitMarginPercent}%</span>
+            <span>Marge :</span>
+            <span className="font-bold tabular-nums text-[#fbbf24]">{accounting.profitMarginPercent}%</span>
           </div>
           {!isResto && accounting.trackedSalesCa > 0 && accounting.untrackedSalesCa > 0 && (
-            <div className="text-[10px] font-mono text-emerald-200/80">
-              Hors {formatPrice(accounting.untrackedSalesCa)} sans prix d&apos;achat
-            </div>
-          )}
-          {isResto && (
-            <div className="text-[10px] font-mono text-emerald-200/85">
-              Flux réel : Ventes − Marché − Charges
+            <div className="text-[10px] font-mono text-emerald-200/80 truncate">
+              Hors {formatPrice(accounting.untrackedSalesCa)} sans PA
             </div>
           )}
         </div>
 
         {/* Valeur du Stock en Magasin */}
-        <div className="bg-amber-50/90 border border-amber-300/80 rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-amber-900 font-mono text-xs font-semibold">
-            <span>{isResto ? 'Stock boissons & réserves' : 'Valeur stock en rayon'}</span>
-            <span className="p-1.5 bg-amber-200/80 text-amber-950 rounded-xl">
-              <Package className="w-4 h-4" />
+        <div className="bg-white border border-amber-200 rounded-2xl p-3 sm:p-4 space-y-1.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(0,0,0,0.06)]">
+          <div className="flex items-center justify-between text-amber-900 font-mono text-[11px] font-semibold">
+            <span className="truncate">{isResto ? 'Réserves & frigo' : 'Stock en rayon'}</span>
+            <span className="p-1.5 bg-amber-50 text-amber-900 rounded-lg flex-shrink-0">
+              <Package className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-amber-950 font-mono tabular-nums">
+          <div className="text-lg sm:text-2xl font-bold text-amber-950 font-mono tabular-nums tracking-tight">
             {formatPrice(accounting.totalStockPurchaseValue)}
           </div>
-          <div className="text-[11px] text-amber-800 font-mono flex items-center justify-between pt-1 border-t border-amber-200">
-            <span>Revente potentielle :</span>
-            <span className="font-semibold tabular-nums">{formatPrice(accounting.totalStockSalesValue)}</span>
+          <div className="text-[10px] sm:text-[11px] text-stone-600 font-mono flex items-center justify-between pt-1.5 border-t border-stone-100">
+            <span>Revente :</span>
+            <span className="font-semibold text-amber-900 tabular-nums">{formatPrice(accounting.totalStockSalesValue)}</span>
           </div>
         </div>
       </div>
@@ -1094,10 +1107,15 @@ export function ShopAccountingReport({
           <button
             type="button"
             onClick={handleExportAccountingPdf}
-            className="px-3 py-2 bg-white hover:bg-amber-50 border border-amber-300 text-amber-950 rounded-xl font-bold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+            disabled={isGeneratingPdf}
+            className="px-3 py-2 bg-white hover:bg-amber-50 border border-amber-300 text-amber-950 rounded-xl font-bold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-60"
           >
-            <Printer className="w-3.5 h-3.5 text-rose-700" />
-            <span>Fiche Bilan PDF</span>
+            {isGeneratingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 text-rose-700 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5 text-rose-700" />
+            )}
+            <span>{isGeneratingPdf ? 'Génération…' : 'Télécharger PDF'}</span>
           </button>
 
           <button
