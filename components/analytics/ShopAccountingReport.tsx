@@ -316,9 +316,10 @@ export function ShopAccountingReport({
         return Number(exact.unit_cost)
       }
 
-      // 2. Correspondance avec suffixe de conditionnement : "(Carton)", "(1/2 carton)", "(Pack)", "(Sac)"...
-      const isHalfPack = /\((?:1\/2|demi)[\s-]*(?:carton|pack|sac)\)/i.test(lower)
-      const isFullPack = !isHalfPack && /\((?:carton|pack|sac|paquet|bo[iî]te)\)/i.test(lower)
+      // 2. Correspondance avec suffixe de conditionnement : "(Carton)", "(1/2 carton)", "(1/4 carton)", "(Pack)", "(Sac)"...
+      const isQuarterPack = /\((?:1\/4|quart)[\s-]*(?:carton|pack|sac|casier)\)/i.test(lower)
+      const isHalfPack = !isQuarterPack && /\((?:1\/2|demi)[\s-]*(?:carton|pack|sac|casier)\)/i.test(lower)
+      const isFullPack = !isQuarterPack && !isHalfPack && /\((?:carton|pack|sac|casier|paquet|bo[iî]te)\)/i.test(lower)
       const baseName = lower
         .replace(/\s*\([^)]*\)\s*/g, ' ')
         .replace(/\s+/g, ' ')
@@ -331,20 +332,36 @@ export function ShopAccountingReport({
 
       if (!matched) return 0
       const baseUnitCost = Number(matched.unit_cost || 0)
-      if (baseUnitCost <= 0) return 0
+      const mult = Math.max(1, Math.round(Number((matched as any).multiplier || 1)))
+      const explicitPkgCost = Number((matched as any).package_cost || 0)
 
-      const unitsPerPack = Math.max(1, Number((matched as any).units_per_pack || 1))
-      const packBuy = Number((matched as any).pack_purchase_price || 0)
+      // Calcule le vrai coût d'un carton/pack complet (identique à getItemPurchaseValue dans stockUtils.ts)
+      const computeFullPackCost = (): number => {
+        if (explicitPkgCost > 0) return explicitPkgCost
+        if (mult <= 1 || baseUnitCost <= 0) return 0
+        let cartonCost = Math.round(baseUnitCost * mult)
+        for (const step of [500, 100, 50, 25, 10, 5]) {
+          const candidate = Math.round(cartonCost / step) * step
+          if (candidate > 0 && Math.abs(candidate - cartonCost) < mult && Math.round(candidate / mult) === Math.round(baseUnitCost)) {
+            cartonCost = candidate
+            break
+          }
+        }
+        return cartonCost
+      }
 
+      if (isQuarterPack) {
+        const full = computeFullPackCost()
+        return full > 0 ? Math.round(full / 4) : 0
+      }
       if (isHalfPack) {
-        if (packBuy > 0) return Math.round(packBuy / 2)
-        return Math.round(baseUnitCost * Math.max(1, unitsPerPack / 2))
+        const full = computeFullPackCost()
+        return full > 0 ? Math.round(full / 2) : 0
       }
       if (isFullPack) {
-        if (packBuy > 0) return packBuy
-        return Math.round(baseUnitCost * unitsPerPack)
+        return computeFullPackCost()
       }
-      return baseUnitCost
+      return baseUnitCost > 0 ? baseUnitCost : 0
     }
 
     filteredSales.forEach(s => {

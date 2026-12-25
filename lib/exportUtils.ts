@@ -952,35 +952,35 @@ export async function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput
   )
 
   // ── 7. PIED DE PAGE & SIGNATURE DU GÉRANT ──
-  checkPageBreak(28)
-  const footY = Math.max(y + 8, pageH - 32)
+  checkPageBreak(20)
+  const footY = Math.max(y + 4, pageH - 24)
   doc.setDrawColor(214, 197, 163)
   doc.setLineWidth(0.4)
   doc.line(margin, footY, margin + contentW, footY)
 
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
+  doc.setFontSize(7.5)
   doc.setTextColor(87, 83, 78)
-  doc.text(cleanStr(`Document de gestion interne etabli le ${generatedAt}.`), margin, footY + 6)
+  doc.text(cleanStr(`Document de gestion interne etabli le ${generatedAt}.`), margin, footY + 5)
 
   // Pilule marque Cahier Numérique avec vrai logo
   doc.setFillColor(6, 78, 59)
   doc.setDrawColor(245, 158, 11)
-  doc.roundedRect(margin, footY + 9, 76, 8.5, 4, 4, 'FD')
-  drawPdfLogo(margin + 1.5, footY + 10.2, 6)
+  doc.roundedRect(margin, footY + 7.5, 76, 8, 4, 4, 'FD')
+  drawPdfLogo(margin + 1.5, footY + 8.5, 5.8)
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7.5)
+  doc.setFontSize(7.3)
   doc.setTextColor(253, 230, 138)
-  doc.text('Propulse et certifie par CAHIER NUMERIQUE', margin + 9.5, footY + 14.5)
+  doc.text('Propulse et certifie par CAHIER NUMERIQUE', margin + 9.2, footY + 12.7)
 
   // Bloc Signature & Cachet
   const sigX = margin + contentW - 56
   doc.setDrawColor(168, 162, 158)
-  doc.line(sigX, footY + 16, sigX + 56, footY + 16)
+  doc.line(sigX, footY + 13.5, sigX + 56, footY + 13.5)
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7.8)
+  doc.setFontSize(7.5)
   doc.setTextColor(87, 83, 78)
-  doc.text('Signature & Cachet du Gerant', sigX + 28, footY + 20.5, { align: 'center' })
+  doc.text('Signature & Cachet du Gerant', sigX + 28, footY + 17.5, { align: 'center' })
 
   const safeFileShop = (data.shopName || 'Boutique').replace(/[^a-zA-Z0-9_-]+/g, '_')
   const safeFilePeriod = (data.periodLabel || 'Mois').replace(/[^a-zA-Z0-9_-]+/g, '_')
