@@ -591,6 +591,7 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
 
   const safeShop = escapeHtml(data.shopName || 'Ma Boutique')
   const safePeriod = escapeHtml(data.periodLabel)
+  const logoUrl = `${window.location.origin}/icon-192.png`
   const generatedAt = new Date().toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'long',
@@ -670,7 +671,10 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
       <div style="font-family:monospace;font-size:13px;color:#a7f3d0;">Période : <strong>${safePeriod}</strong> • ${data.operationsCount} opération(s)</div>
     </div>
     <div style="text-align:right;">
-      <div class="badge">CAHIER NUMÉRIQUE</div>
+      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.12);border:1px solid #fbbf24;padding:4px 10px 4px 5px;border-radius:999px;">
+        <img src="${logoUrl}" alt="Cahier Numérique" style="width:22px;height:22px;border-radius:6px;background:#fff;padding:1px;" />
+        <span style="font-family:monospace;font-size:11px;font-weight:700;color:#fde68a;letter-spacing:0.04em;">CAHIER NUMÉRIQUE</span>
+      </div>
       <div style="font-family:monospace;font-size:11px;color:#d1fae5;margin-top:8px;">Édité le ${escapeHtml(generatedAt)}</div>
     </div>
   </div>
@@ -779,7 +783,10 @@ export function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput) {
   <div class="footer">
     <div>
       <div>Document de gestion interne établi le ${escapeHtml(generatedAt)}.</div>
-      <div class="brand-pill">Propulsé et certifié par CAHIER NUMÉRIQUE</div>
+      <div style="display:inline-flex;align-items:center;gap:8px;background:#064e3b;color:#fde68a;border:1px solid #f59e0b;font-family:monospace;font-size:11px;font-weight:700;padding:4px 12px 4px 6px;border-radius:999px;margin-top:6px;">
+        <img src="${logoUrl}" alt="" style="width:18px;height:18px;border-radius:4px;background:#fff;" />
+        <span>Propulsé et certifié par CAHIER NUMÉRIQUE</span>
+      </div>
     </div>
     <div class="sig-box">
       <div class="sig-line"></div>

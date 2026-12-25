@@ -807,6 +807,142 @@ export function ShopAccountingReport({
         </div>
       </div>
 
+      {/* ── 4b. Plan Comptable Visuel Simplifié (SYSCOHADA Humain) ── */}
+      <div className="bg-white border border-amber-300/80 rounded-2xl overflow-hidden shadow-xs">
+        <div className="px-4 py-3 bg-[#faf5e8] border-b border-amber-200 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Landmark className="w-4 h-4 text-[#064e3b]" strokeWidth={1.75} />
+            <h3 className="text-xs sm:text-sm font-bold text-[#064e3b] font-mono uppercase tracking-wide">
+              Plan Comptable Simplifié (OHADA / SYSCOHADA)
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono text-stone-600 font-semibold">
+            {activePeriodLabel}
+          </span>
+        </div>
+
+        <div className="divide-y divide-amber-200/80 text-xs font-mono">
+          {/* 1. ACTIFS */}
+          <div className="grid grid-cols-1 md:grid-cols-12">
+            <div className="md:col-span-4 bg-teal-50/90 p-3.5 md:border-r border-amber-200/80 flex flex-col justify-center">
+              <div className="text-sm font-extrabold text-teal-950">1. ACTIFS</div>
+              <div className="text-[11px] text-teal-800 font-sans mt-0.5">
+                Ce que la boutique possède
+              </div>
+            </div>
+            <div className="md:col-span-8 divide-y divide-stone-100">
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-teal-800">57</span>
+                  <span className="text-stone-800 font-sans font-medium">Trésorerie (Cash encaissé sur la période)</span>
+                </div>
+                <span className="font-bold text-stone-900 tabular-nums">{formatPrice(accounting.totalCashReceived)}</span>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-teal-800">411</span>
+                  <span className="text-stone-800 font-sans font-medium">Clients &amp; créances à recouvrer</span>
+                </div>
+                <span className="font-bold text-amber-800 tabular-nums">{formatPrice(accounting.allTimeUnpaidDebts)}</span>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-teal-800">31</span>
+                  <span className="text-stone-800 font-sans font-medium">
+                    {isResto ? 'Stocks boissons & provisions (valeur achat)' : 'Stocks marchandises (valeur achat)'}
+                  </span>
+                </div>
+                <span className="font-bold text-stone-900 tabular-nums">{formatPrice(accounting.totalStockPurchaseValue)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. PASSIFS */}
+          <div className="grid grid-cols-1 md:grid-cols-12">
+            <div className="md:col-span-4 bg-lime-50/90 p-3.5 md:border-r border-amber-200/80 flex flex-col justify-center">
+              <div className="text-sm font-extrabold text-lime-950">2. PASSIFS</div>
+              <div className="text-[11px] text-lime-800 font-sans mt-0.5">
+                Ce que la boutique doit
+              </div>
+            </div>
+            <div className="md:col-span-8 divide-y divide-stone-100">
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-lime-900">401</span>
+                  <span className="text-stone-800 font-sans font-medium">Fournisseurs &amp; grossistes à régler</span>
+                </div>
+                <span className="font-bold text-rose-800 tabular-nums">{formatPrice(accounting.allTimeSupplierDebts)}</span>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-lime-900">12</span>
+                  <span className="text-stone-800 font-sans font-medium">Résultat net de la période (Capitaux propres)</span>
+                </div>
+                <span className={`font-bold tabular-nums ${accounting.realProfit >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
+                  {accounting.realProfit >= 0 ? `+${formatPrice(accounting.realProfit)}` : formatPrice(accounting.realProfit)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. PRODUITS (CLASSE 7) */}
+          <div className="grid grid-cols-1 md:grid-cols-12">
+            <div className="md:col-span-4 bg-emerald-50/90 p-3.5 md:border-r border-amber-200/80 flex flex-col justify-center">
+              <div className="text-sm font-extrabold text-emerald-950">3. PRODUITS</div>
+              <div className="text-[11px] text-emerald-800 font-sans mt-0.5">
+                Les revenus de la boutique (Classe 7)
+              </div>
+            </div>
+            <div className="md:col-span-8 divide-y divide-stone-100">
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-emerald-800">701</span>
+                  <span className="text-stone-800 font-sans font-medium">
+                    {isResto ? 'Ventes de plats & boissons (CA total)' : 'Ventes de marchandises (CA total)'}
+                  </span>
+                </div>
+                <span className="font-bold text-blue-900 tabular-nums">+{formatPrice(accounting.totalSalesCa)}</span>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-emerald-800">70</span>
+                  <span className="text-stone-800 font-sans font-medium">Dont crédits accordés sur la période</span>
+                </div>
+                <span className="font-bold text-amber-800 tabular-nums">{formatPrice(accounting.totalCustomerDebts)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. CHARGES (CLASSE 6) */}
+          <div className="grid grid-cols-1 md:grid-cols-12">
+            <div className="md:col-span-4 bg-rose-50/90 p-3.5 md:border-r border-amber-200/80 flex flex-col justify-center">
+              <div className="text-sm font-extrabold text-rose-950">4. CHARGES</div>
+              <div className="text-[11px] text-rose-800 font-sans mt-0.5">
+                Les dépenses pour générer les revenus (Classe 6)
+              </div>
+            </div>
+            <div className="md:col-span-8 divide-y divide-stone-100">
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-rose-800">601</span>
+                  <span className="text-stone-800 font-sans font-medium">
+                    {isResto ? 'Achats marché, provisions & boissons' : 'Achats de marchandises / réapprovisionnement'}
+                  </span>
+                </div>
+                <span className="font-bold text-rose-800 tabular-nums">-{formatPrice(accounting.totalStockPurchases)}</span>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block w-11 font-bold text-rose-800">62-66</span>
+                  <span className="text-stone-800 font-sans font-medium">Charges d&apos;exploitation (Loyer, Énergie, Personnel…)</span>
+                </div>
+                <span className="font-bold text-rose-800 tabular-nums">-{formatPrice(accounting.totalGeneralExpenses)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* ── 5. Actions d'Exportation & Partage ── */}
       <div className="bg-amber-100/60 border border-amber-300 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
         <span className="text-amber-950 font-bold flex items-center gap-1.5">

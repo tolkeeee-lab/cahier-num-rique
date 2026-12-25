@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { CheckCircle2, ShieldCheck, Clock, Store, User, AlertTriangle, Loader2, Printer, ImageDown } from 'lucide-react'
+import { CheckCircle2, Clock, Store, User, AlertTriangle, Loader2, Printer, ImageDown } from 'lucide-react'
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
 import { shareOrDownloadReceiptPng } from '@/lib/receiptImageGenerator'
 
@@ -115,10 +115,14 @@ export default function PublicReceiptPage() {
   return (
     <main className="min-h-screen bg-[#064e3b] print:bg-white text-stone-900 flex flex-col items-center justify-center p-4 sm:p-6 print:p-2 font-sans">
       <div className="w-full max-w-md space-y-4">
-        {/* Badge Marque */}
+        {/* Badge Marque avec vrai logo */}
         <div className="flex justify-center">
-          <div className="inline-flex items-center gap-2 bg-[#faf5e8] print:bg-white border-2 border-[#f59e0b] px-4 py-1.5 rounded-full text-xs font-mono font-bold text-[#064e3b] shadow-md print:shadow-none">
-            <ShieldCheck className="w-4 h-4 text-[#064e3b]" strokeWidth={2} />
+          <div className="inline-flex items-center gap-2 bg-[#faf5e8] print:bg-white border-2 border-[#f59e0b] pl-2 pr-4 py-1.5 rounded-full text-xs font-mono font-bold text-[#064e3b] shadow-md print:shadow-none">
+            <img
+              src="/icon-192.png"
+              alt="Cahier Numérique"
+              className="w-5 h-5 rounded-md bg-white border border-emerald-200"
+            />
             <span>CAHIER NUMÉRIQUE • REÇU CERTIFIÉ</span>
           </div>
         </div>
