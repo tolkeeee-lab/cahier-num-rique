@@ -768,30 +768,30 @@ export async function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput
     valColor: [number, number, number] = [28, 25, 23],
     shaded = false
   ) => {
-    checkPageBreak(8)
+    checkPageBreak(7)
     if (shaded) {
       doc.setFillColor(250, 248, 243)
-      doc.rect(margin, y - 4.5, contentW, 7, 'F')
+      doc.rect(margin, y - 4, contentW, 6, 'F')
     }
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
+    doc.setFontSize(8.2)
     doc.setTextColor(6, 78, 59)
     doc.text(cleanStr(code), margin + 2, y)
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
+    doc.setFontSize(8.2)
     doc.setTextColor(28, 25, 23)
     doc.text(cleanStr(label).slice(0, 68), margin + 18, y)
 
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.8)
+    doc.setFontSize(8.5)
     doc.setTextColor(valColor[0], valColor[1], valColor[2])
     doc.text(cleanStr(val), margin + contentW - 2, y, { align: 'right' })
 
     doc.setDrawColor(238, 231, 215)
     doc.setLineWidth(0.25)
-    doc.line(margin, y + 2.3, margin + contentW, y + 2.3)
-    y += 7
+    doc.line(margin, y + 1.9, margin + contentW, y + 1.9)
+    y += 6
   }
 
   // ── 3. COMPTE DE RÉSULTAT (OHADA / SYSCOHADA) ──
@@ -860,18 +860,19 @@ export async function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput
 
   // ── 5. VENTILATION DES DÉPENSES (CLASSE 6) ──
   drawSectionTitle('3. VENTILATION DES DEPENSES & ACHATS (CLASSE 6)')
-  if (data.expenseCategoryBreakdown.length > 0) {
-    data.expenseCategoryBreakdown.slice(0, 8).forEach((e, idx) => {
+  const nonZeroExpenses = data.expenseCategoryBreakdown.filter((e) => Number(e.amount) > 0)
+  if (nonZeroExpenses.length > 0) {
+    nonZeroExpenses.slice(0, 6).forEach((e, idx) => {
       drawAccountRow(`${e.percentage}%`, e.category, fmt(e.amount), [159, 18, 57], idx % 2 === 1)
     })
   } else {
     doc.setFont('helvetica', 'italic')
-    doc.setFontSize(8.5)
+    doc.setFontSize(8.2)
     doc.setTextColor(120, 113, 108)
     doc.text('Aucune depense enregistree sur cette periode.', margin + 2, y)
-    y += 7
+    y += 6
   }
-  y += 3
+  y += 2
 
   // ── 6. SITUATION PATRIMONIALE, PRÉLÈVEMENTS & CONTRÔLE CAISSE ──
   drawSectionTitle('4. SITUATION PATRIMONIALE, PRELEVEMENTS & CONTROLE CAISSE (OHADA)')
