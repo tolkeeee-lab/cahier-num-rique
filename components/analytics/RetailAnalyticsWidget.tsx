@@ -87,6 +87,7 @@ export function RetailAnalyticsWidget({ sales, period, onPeriodChange, shopName 
 
     sales.forEach(sale => {
       if (sale.status === 'crossed_out') return
+      if (['cash_adjustment', 'kitchen_prep', 'payment_client', 'payment_supplier', 'client_request'].includes(sale.type)) return
 
       const isClientSale = ['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(sale.type) || sale.pen_color === 'blue' || sale.pen_color === 'yellow'
       if (!isClientSale) return

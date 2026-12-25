@@ -11,6 +11,7 @@ export interface AnalyticsAnswer {
 export function isPureSale(s: any): boolean {
   if (s.status === 'crossed_out') return false
   const type = s.type || ''
+  if (['cash_adjustment', 'kitchen_prep', 'payment_client', 'payment_supplier', 'client_request'].includes(type)) return false
   if (['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(type)) return true
   if (s.pen_color === 'blue' || s.pen_color === 'yellow' || s.pen === 'blue' || s.pen === 'yellow') return true
   return false

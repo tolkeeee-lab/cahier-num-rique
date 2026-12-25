@@ -44,6 +44,7 @@ export function RestaurantAnalyticsWidget({ sales, period, onPeriodChange, shopN
 
     sales.forEach(s => {
       if (s.status === 'crossed_out') return
+      if (['cash_adjustment', 'kitchen_prep', 'payment_client', 'payment_supplier', 'client_request'].includes(s.type)) return
 
       const isClientSale = ['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(s.type) || s.pen_color === 'blue' || s.pen_color === 'yellow'
       if (!isClientSale) return
