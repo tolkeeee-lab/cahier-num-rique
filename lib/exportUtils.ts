@@ -559,6 +559,8 @@ export interface MonthlyAccountingPdfInput {
   totalSupplierPayments: number
   costOfGoodsSold: number
   trackedSalesCa: number
+  untrackedSalesCa?: number
+  missingCostProducts?: string[]
   realProfit: number
   profitMarginPercent: number
   totalStockPurchaseValue: number
@@ -816,26 +818,73 @@ export async function exportMonthlyAccountingPDF(data: MonthlyAccountingPdfInput
   // Encadré Résultat Net (Compte 12)
   y += 2
   checkPageBreak(18)
+  const untracked = Math.max(0, Number(data.untrackedSalesCa || 0))
+  const isPartial = !data.isResto && data.trackedSalesCa > 0 && untracked > data.totalSalesCa * 0.1
   const isPos = data.realProfit >= 0
-  doc.setFillColor(isPos ? 236 : 255, isPos ? 253 : 241, isPos ? 245 : 242)
-  doc.setDrawColor(isPos ? 5 : 225, isPos ? 150 : 29, isPos ? 105 : 72)
+  const isAmberWarn = isPartial && !isPos
+
+  doc.setFillColor(
+    isAmberWarn ? 255 : isPos ? 236 : 255,
+    isAmberWarn ? 251 : isPos ? 253 : 241,
+    isAmberWarn ? 235 : isPos ? 245 : 242
+  )
+  doc.setDrawColor(
+    isAmberWarn ? 217 : isPos ? 5 : 225,
+    isAmberWarn ? 119 : isPos ? 150 : 29,
+    isAmberWarn ? 6 : isPos ? 105 : 72
+  )
   doc.setLineWidth(0.7)
-  doc.roundedRect(margin, y, contentW, 14, 3, 3, 'FD')
+  doc.roundedRect(margin, y, contentW, isPartial ? 17 : 14, 3, 3, 'FD')
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8.5)
-  doc.setTextColor(isPos ? 6 : 159, isPos ? 78 : 18, isPos ? 59 : 57)
-  doc.text(cleanStr(`COMPTE 12 • RESULTAT NET ESTIME (${data.periodLabel.toUpperCase()})`), margin + 5, y + 6)
+  doc.setTextColor(
+    isAmberWarn ? 146 : isPos ? 6 : 159,
+    isAmberWarn ? 64 : isPos ? 78 : 18,
+    isAmberWarn ? 14 : isPos ? 59 : 57
+  )
+  doc.text(
+    cleanStr(
+      isAmberWarn
+        ? `COMPTE 12 • BENEFICE PARTIEL (${data.periodLabel.toUpperCase()})`
+        : `COMPTE 12 • RESULTAT NET ESTIME (${data.periodLabel.toUpperCase()})`
+    ),
+    margin + 5,
+    y + 5.8
+  )
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
+  doc.setFontSize(7.8)
   doc.setTextColor(87, 83, 78)
-  doc.text(`Marge nette : ${data.profitMarginPercent}%`, margin + 5, y + 11)
+  doc.text(
+    isAmberWarn
+      ? cleanStr(`Prix d'achat manquant sur ${fmt(untracked)} de ventes`)
+      : `Marge nette : ${data.profitMarginPercent}%`,
+    margin + 5,
+    y + 10.6
+  )
+  if (isPartial) {
+    const missingSample = (data.missingCostProducts || []).slice(0, 3).join(', ')
+    doc.setFontSize(7.2)
+    doc.text(
+      cleanStr(
+        missingSample
+          ? `A completer dans Stock : ${missingSample}`
+          : `Completez les prix d'achat dans Stock pour un resultat exact`
+      ),
+      margin + 5,
+      y + 14.8
+    )
+  }
 
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(14)
-  doc.setTextColor(isPos ? 6 : 159, isPos ? 78 : 18, isPos ? 59 : 57)
+  doc.setFontSize(13.5)
+  doc.setTextColor(
+    isAmberWarn ? 146 : isPos ? 6 : 159,
+    isAmberWarn ? 64 : isPos ? 78 : 18,
+    isAmberWarn ? 14 : isPos ? 59 : 57
+  )
   doc.text(`${isPos ? '+' : ''}${fmt(data.realProfit)}`, margin + contentW - 5, y + 9.5, { align: 'right' })
-  y += 21
+  y += isPartial ? 23 : 20
 
   // ── 4. TOP 5 DES ARTICLES LES PLUS VENDUS ──
   drawSectionTitle(`2. TOP 5 DES ARTICLES LES PLUS VENDUS (${data.periodLabel.toUpperCase()})`)

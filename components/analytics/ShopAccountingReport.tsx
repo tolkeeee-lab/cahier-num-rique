@@ -296,25 +296,71 @@ export function ShopAccountingReport({
       }
     })
 
-    // Coût réel des marchandises vendues (COGS) — uniquement sur les articles dont le prix d'achat est renseigné
+    // Coût réel des marchandises vendues (COGS) — reconnaît aussi les variantes "(Carton)", "(1/2 carton)", "(Pack)"
     let costOfGoodsSold = 0
     let trackedSalesCa = 0
+    const missingCostProductsSet = new Set<string>()
+
+    const resolveArticleUnitCost = (rawArticleName: string): number => {
+      const lower = (rawArticleName || '').toLowerCase().trim()
+      if (!lower) return 0
+
+      // 1. Correspondance exacte
+      const exact = products.find((p) => (p.name || '').toLowerCase().trim() === lower)
+      if (exact && Number(exact.unit_cost || 0) > 0) {
+        return Number(exact.unit_cost)
+      }
+
+      // 2. Correspondance avec suffixe de conditionnement : "(Carton)", "(1/2 carton)", "(Pack)", "(Sac)"...
+      const isHalfPack = /\((?:1\/2|demi)[\s-]*(?:carton|pack|sac)\)/i.test(lower)
+      const isFullPack = !isHalfPack && /\((?:carton|pack|sac|paquet|bo[iî]te)\)/i.test(lower)
+      const baseName = lower
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      const matched = products.find((p) => {
+        const pName = (p.name || '').toLowerCase().trim()
+        return pName === baseName || (baseName.length >= 3 && (pName.startsWith(baseName) || baseName.startsWith(pName)))
+      })
+
+      if (!matched) return 0
+      const baseUnitCost = Number(matched.unit_cost || 0)
+      if (baseUnitCost <= 0) return 0
+
+      const unitsPerPack = Math.max(1, Number((matched as any).units_per_pack || 1))
+      const packBuy = Number((matched as any).pack_purchase_price || 0)
+
+      if (isHalfPack) {
+        if (packBuy > 0) return Math.round(packBuy / 2)
+        return Math.round(baseUnitCost * Math.max(1, unitsPerPack / 2))
+      }
+      if (isFullPack) {
+        if (packBuy > 0) return packBuy
+        return Math.round(baseUnitCost * unitsPerPack)
+      }
+      return baseUnitCost
+    }
+
     filteredSales.forEach(s => {
       const isClientSale = ['cash_in', 'sale', 'sale_cash', 'sale_credit'].includes(s.type) || s.pen_color === 'blue' || s.pen_color === 'yellow'
       if (isClientSale && s.type !== 'client_request' && s.type !== 'payment_client' && s.type !== 'cash_adjustment') {
         s.articles?.forEach(art => {
-          const prod = products.find(p => p.name.toLowerCase().trim() === art.name.toLowerCase().trim())
-          const unitCost = prod?.unit_cost || 0
+          const unitCost = resolveArticleUnitCost(art.name)
+          const qty = art.quantity || 1
           if (unitCost > 0) {
-            const qty = art.quantity || 1
             costOfGoodsSold += unitCost * qty
             trackedSalesCa += (art.unit_price || 0) * qty
+          } else if (art.name && (art.unit_price || 0) > 0) {
+            missingCostProductsSet.add(art.name.trim())
           }
         })
       }
     })
 
     const untrackedSalesCa = Math.max(0, totalSalesCa - trackedSalesCa)
+    const missingCostProducts = Array.from(missingCostProductsSet)
+    const isPartialProfit = !isResto && trackedSalesCa > 0 && untrackedSalesCa > totalSalesCa * 0.1
 
     // Bénéfice Net Réalisé :
     // - Mode Cafétéria / Resto (transformation d'ingrédients) : Flux global = Ventes - Achats marché/boissons - Charges d'exploitation
@@ -415,8 +461,17 @@ export function ShopAccountingReport({
         action: 'Note tes ventes et dépenses du jour dans Mon Cahier : le diagnostic se mettra à jour automatiquement.',
       })
     } else {
-      // 1. Santé du bénéfice
-      if (realProfit < 0) {
+      // 1. Santé du bénéfice (zéro fausse alerte rouge si des prix d'achat manquent)
+      if (isPartialProfit && realProfit < 0) {
+        const missingList = missingCostProducts.slice(0, 3).join(', ')
+        decisions.push({
+          level: 'warning',
+          title: `Bénéfice incomplet (${formatPrice(untrackedSalesCa)} sans prix d'achat)`,
+          action: missingList
+            ? `Renseigne le prix d'achat de : ${missingList} dans Stock pour afficher ton vrai bénéfice net.`
+            : 'Renseigne le prix d’achat de tes produits dans Stock pour connaître ton vrai bénéfice net.',
+        })
+      } else if (realProfit < 0) {
         decisions.push({
           level: 'danger',
           title: `Perte nette de ${formatPrice(Math.abs(realProfit))}`,
@@ -505,6 +560,8 @@ export function ShopAccountingReport({
       costOfGoodsSold,
       trackedSalesCa,
       untrackedSalesCa,
+      missingCostProducts,
+      isPartialProfit,
       realProfit,
       profitMarginPercent,
       totalStockPurchaseValue,
@@ -565,6 +622,8 @@ export function ShopAccountingReport({
         totalSupplierPayments: accounting.totalSupplierPayments,
         costOfGoodsSold: accounting.costOfGoodsSold,
         trackedSalesCa: accounting.trackedSalesCa,
+        untrackedSalesCa: accounting.untrackedSalesCa,
+        missingCostProducts: accounting.missingCostProducts,
         realProfit: accounting.realProfit,
         profitMarginPercent: accounting.profitMarginPercent,
         totalStockPurchaseValue: accounting.totalStockPurchaseValue,
@@ -769,18 +828,26 @@ export function ShopAccountingReport({
           </div>
         </div>
 
-        {/* Bénéfice Net Réalisé (Chiffre phare) */}
+        {/* Bénéfice Net Réalisé (Chiffre phare — Ambre si partiel au lieu d'une fausse perte rouge) */}
         <div className={`rounded-2xl p-3 sm:p-4 space-y-1.5 border shadow-sm ${
-          accounting.realProfit >= 0
+          accounting.isPartialProfit && accounting.realProfit < 0
+            ? 'bg-amber-900 border-amber-800 text-white'
+            : accounting.realProfit >= 0
             ? 'bg-[#064e3b] border-[#064e3b] text-white'
             : 'bg-rose-900 border-rose-900 text-white'
         }`}>
           <div className={`flex items-center justify-between font-mono text-[11px] font-semibold ${
-            accounting.realProfit >= 0 ? 'text-emerald-200' : 'text-rose-200'
+            accounting.isPartialProfit && accounting.realProfit < 0
+              ? 'text-amber-200'
+              : accounting.realProfit >= 0
+              ? 'text-emerald-200'
+              : 'text-rose-200'
           }`}>
-            <span className="truncate">Bénéfice net</span>
+            <span className="truncate">
+              {accounting.isPartialProfit && accounting.realProfit < 0 ? 'Bénéfice partiel' : 'Bénéfice net'}
+            </span>
             <span className={`p-1.5 rounded-lg flex-shrink-0 ${
-              accounting.realProfit >= 0 ? 'bg-white/15 text-amber-300' : 'bg-white/15 text-rose-200'
+              accounting.realProfit >= 0 ? 'bg-white/15 text-amber-300' : 'bg-white/15 text-amber-200'
             }`}>
               <TrendingUp className="w-3.5 h-3.5" />
             </span>
@@ -789,12 +856,20 @@ export function ShopAccountingReport({
             {accounting.realProfit >= 0 ? `+${formatPrice(accounting.realProfit)}` : formatPrice(accounting.realProfit)}
           </div>
           <div className={`text-[10px] sm:text-[11px] font-mono flex items-center justify-between pt-1.5 border-t ${
-            accounting.realProfit >= 0 ? 'text-emerald-200 border-white/15' : 'text-rose-200 border-white/15'
+            accounting.isPartialProfit && accounting.realProfit < 0
+              ? 'text-amber-200 border-white/15'
+              : accounting.realProfit >= 0
+              ? 'text-emerald-200 border-white/15'
+              : 'text-rose-200 border-white/15'
           }`}>
-            <span>Marge :</span>
-            <span className="font-bold tabular-nums text-[#fbbf24]">{accounting.profitMarginPercent}%</span>
+            <span>{accounting.isPartialProfit && accounting.realProfit < 0 ? 'PA manquant :' : 'Marge :'}</span>
+            <span className="font-bold tabular-nums text-[#fbbf24]">
+              {accounting.isPartialProfit && accounting.realProfit < 0
+                ? formatPrice(accounting.untrackedSalesCa)
+                : `${accounting.profitMarginPercent}%`}
+            </span>
           </div>
-          {!isResto && accounting.trackedSalesCa > 0 && accounting.untrackedSalesCa > 0 && (
+          {!isResto && accounting.trackedSalesCa > 0 && accounting.untrackedSalesCa > 0 && !(accounting.isPartialProfit && accounting.realProfit < 0) && (
             <div className="text-[10px] font-mono text-emerald-200/80 truncate">
               Hors {formatPrice(accounting.untrackedSalesCa)} sans PA
             </div>
