@@ -370,7 +370,6 @@ export default function JournalPage() {
   const [selectedPen, setSelectedPen] = useState('blue')
   const [activeFilter, setActiveFilter] = useState('all')
   const [postItMessage, setPostItMessage] = useState<string | null>(null)
-  const [currentTime, setCurrentTime] = useState('')
   const [receiptSale, setReceiptSale] = useState<any>(null)
   // Mode ajout d'article à une vente existante
   const [addingToSaleId, setAddingToSaleId] = useState<string | null>(null)
@@ -753,13 +752,6 @@ export default function JournalPage() {
     return count
   }, [journalData.allSales, effectiveRole])
 
-  // ── Horloge ──────────────────────────────────────────────────────────────
-  useEffect(() => {
-    const update = () => setCurrentTime(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))
-    update()
-    const t = setInterval(update, 30000)
-    return () => clearInterval(t)
-  }, [])
 
   // ── Écouteurs globaux de vente créée ──────────────────────────────────────
   const { reloadData } = journalData
@@ -1219,10 +1211,10 @@ export default function JournalPage() {
                     <button
                       type="button"
                       onClick={() => setShowTactileMenuModal(true)}
-                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 bg-[#faf5e8] hover:bg-white border border-[#e2d6be] text-stone-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1 sm:gap-1.5 flex-shrink-0 cursor-pointer active:scale-[0.97]"
+                      className="px-2 sm:px-3 py-1.5 sm:py-2 bg-[#faf5e8] hover:bg-white border border-[#e2d6be] text-stone-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1 flex-shrink-0 cursor-pointer active:scale-[0.97]"
                       title="Ouvrir le menu des raccourcis 1-tap"
                     >
-                      <Zap className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.5} />
+                      <Zap className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.75} />
                       <span className="hidden sm:inline text-xs">Raccourcis</span>
                       {tactileMenu.menuItems.length > 0 && (
                         <span className="bg-stone-900 text-white text-[10px] px-1.5 py-0.2 rounded-md font-mono font-medium tabular-nums">
@@ -1231,39 +1223,35 @@ export default function JournalPage() {
                       )}
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowBarcodeScannerModal(true)}
-                      className="px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#faf5e8] hover:bg-white border border-[#e2d6be] text-stone-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1 flex-shrink-0 cursor-pointer active:scale-[0.97]"
-                      title="Scanner un code-barres avec la caméra"
-                    >
-                      <ScanLine className="w-3.5 h-3.5 text-stone-600" strokeWidth={1.5} />
-                      <span className="hidden md:inline text-xs">Scanner</span>
-                    </button>
+                    {/* Pilule Mode à cycle 1-tap (inspirée de Gesté : Vente -> Dépense -> Stock -> Crédit -> Grossiste) */}
+                    {(() => {
+                      const penModes = [
+                        { id: 'blue', label: shopManager.shopActivity === 'resto' ? 'Plat' : 'Vente', dot: '#2563eb', bg: 'bg-blue-50 text-blue-900 border-blue-300' },
+                        { id: 'red', label: 'Dépense', dot: '#e11d48', bg: 'bg-rose-50 text-rose-900 border-rose-300' },
+                        { id: 'green', label: shopManager.shopActivity === 'resto' ? 'Marché' : 'Stock', dot: '#059669', bg: 'bg-emerald-50 text-emerald-900 border-emerald-300' },
+                        { id: 'yellow', label: 'Crédit', dot: '#d97706', bg: 'bg-amber-50 text-amber-950 border-amber-300' },
+                        { id: 'purple', label: 'Grossiste', dot: '#9333ea', bg: 'bg-purple-50 text-purple-900 border-purple-300' },
+                      ].filter((m) => pens.some((p) => p.id === m.id))
+                      const currentIdx = Math.max(0, penModes.findIndex((m) => m.id === selectedPen))
+                      const currentMode = penModes[currentIdx] || penModes[0]
+                      const nextMode = penModes[(currentIdx + 1) % penModes.length] || penModes[0]
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPen(nextMode.id)}
+                          className={`px-2.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-mono font-bold transition-colors flex items-center gap-1.5 flex-shrink-0 cursor-pointer active:scale-[0.96] border shadow-2xs ${currentMode.bg}`}
+                          title={`Mode actif : ${currentMode.label} — Cliquer pour passer en ${nextMode.label}`}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: currentMode.dot }}
+                          />
+                          <span>{currentMode.label}</span>
+                        </button>
+                      )
+                    })()}
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPen(selectedPen === 'red' ? 'blue' : 'red')}
-                      className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1 flex-shrink-0 cursor-pointer active:scale-[0.97] border ${
-                        selectedPen === 'red'
-                          ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 shadow-2xs'
-                          : 'bg-[#faf5e8] hover:bg-rose-50 text-rose-700 border-rose-200'
-                      }`}
-                      title={
-                        selectedPen === 'red'
-                          ? 'Mode Dépense actif (cliquer pour revenir en Vente)'
-                          : 'Basculer en mode Dépense (sortie de caisse)'
-                      }
-                    >
-                      <span className="font-mono font-bold leading-none">−</span>
-                      <span className="hidden sm:inline text-xs">Dépense</span>
-                    </button>
-
-                    <div className="hidden sm:inline-block font-mono text-xs font-medium text-stone-600 tabular-nums flex-shrink-0 min-w-[45px] text-center bg-[#faf5e8] border border-[#e2d6be] px-2 py-1 rounded-lg">
-                      {currentTime || '--:--'}
-                    </div>
-
-                    <div className="relative flex-grow">
+                    <div className="relative flex-grow min-w-0">
                       <input
                         type="text"
                         autoComplete="off"
@@ -1274,8 +1262,16 @@ export default function JournalPage() {
                         value={saleCreation.input}
                         onChange={(e) => saleCreation.setInput(e.target.value)}
                         placeholder={pens.find(p => p.id === selectedPen)?.placeholder || 'Écrivez une vente...'}
-                        className="w-full pl-3 pr-3 py-2 sm:py-2.5 bg-white border border-amber-300/90 rounded-xl text-xs sm:text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-400/40 font-handwritten shadow-inner font-bold"
+                        className="w-full pl-3 pr-8 py-2 sm:py-2.5 bg-white border border-amber-300/90 rounded-xl text-xs sm:text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#064e3b] focus:ring-2 focus:ring-emerald-600/20 font-handwritten shadow-inner font-bold"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowBarcodeScannerModal(true)}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-stone-400 hover:text-stone-700 rounded-lg transition-colors cursor-pointer active:scale-[0.95]"
+                        title="Scanner un code-barres avec la caméra"
+                      >
+                        <ScanLine className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      </button>
                     </div>
 
                     <button
