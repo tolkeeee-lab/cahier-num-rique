@@ -76,24 +76,6 @@ function getPenInkClass(penId: string) {
   }
 }
 
-function getBadgeClass(penId: string, type?: string, notes?: string) {
-  if (type === 'client_request') return 'bg-amber-100/95 text-amber-950 border-amber-300 shadow-2xs font-semibold'
-  if (type === 'kitchen_prep') return 'bg-amber-100/95 text-amber-950 border-amber-300'
-  if (type === 'cash_adjustment') {
-    const isOut = (notes || '').toLowerCase().includes('retrait') || penId === 'red'
-    return isOut
-      ? 'bg-rose-100/90 text-rose-800 border-rose-300'
-      : 'bg-teal-100/90 text-teal-800 border-teal-300'
-  }
-  switch (penId) {
-    case 'red':    return 'bg-rose-100/90 text-rose-800 border-rose-300'
-    case 'green':  return 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
-    case 'purple': return 'bg-fuchsia-100/90 text-fuchsia-800 border-fuchsia-300'
-    case 'yellow': return 'bg-amber-100/90 text-amber-800 border-amber-300'
-    default:       return 'bg-blue-100/90 text-blue-800 border-blue-300'
-  }
-}
-
 function getPenLabel(penId: string, type?: string, notes?: string) {
   if (type === 'client_request') return 'DEMANDE'
   if (type === 'kitchen_prep') return 'SORTIE CUISINE'
@@ -462,105 +444,104 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
 
                         const cleanTime = (sale.time || '').slice(0, 5)
 
+                    const shortMarginTag = (() => {
+                      if (sale.type === 'kitchen_prep') return { text: 'CUIS', cls: 'text-amber-700' }
+                      if (sale.type === 'cash_adjustment') return { text: 'CAISSE', cls: 'text-stone-600' }
+                      if (sale.type === 'client_request') return { text: 'DEM', cls: 'text-amber-700' }
+                      if (sale.type === 'payment_client') return { text: 'RÈGL', cls: 'text-blue-700' }
+                      if (sale.type === 'payment_supplier') return { text: 'FOURN', cls: 'text-rose-700' }
+                      if (sale.pen_color === 'red' || sale.type === 'cash_out') return { text: 'DÉP', cls: 'text-rose-700' }
+                      if (sale.pen_color === 'green' || sale.type === 'purchase_cash' || sale.type === 'stock_cash') return { text: 'STOCK', cls: 'text-emerald-800' }
+                      if (sale.pen_color === 'purple' || sale.type === 'purchase_credit') return { text: 'GROSS', cls: 'text-fuchsia-800' }
+                      if (sale.pen_color === 'yellow' || sale.type === 'sale_credit') return { text: 'CRÉDIT', cls: 'text-amber-800' }
+                      return { text: 'VENTE', cls: 'text-blue-800' }
+                    })()
+
+                    const amountColorCls = (() => {
+                      if (sale.pen_color === 'blue' || sale.type === 'sale' || sale.type === 'cash_in' || sale.type === 'payment_client') {
+                        return { cls: 'text-blue-900', prefix: '+' }
+                      }
+                      if (sale.pen_color === 'yellow' || sale.type === 'sale_credit') {
+                        return { cls: 'text-amber-800', prefix: '' }
+                      }
+                      if (sale.pen_color === 'red' || sale.type === 'cash_out' || sale.type === 'payment_supplier' || (sale.type === 'cash_adjustment' && ((sale.notes || '').toLowerCase().includes('retrait') || sale.pen_color === 'red'))) {
+                        return { cls: 'text-rose-700', prefix: '-' }
+                      }
+                      if (sale.pen_color === 'green' || sale.type === 'purchase_cash') {
+                        return { cls: 'text-emerald-800', prefix: '-' }
+                      }
+                      if (sale.pen_color === 'purple' || sale.type === 'purchase_credit') {
+                        return { cls: 'text-fuchsia-800', prefix: '' }
+                      }
+                      return { cls: 'text-stone-800', prefix: '' }
+                    })()
+
                     return (
                       <div
                         key={sale.id}
-                        className={`relative group p-2 sm:p-2.5 rounded-xl transition-colors border ${
+                        className={`relative group py-2 px-1.5 sm:px-2 transition-colors border-b border-amber-300/45 ${
                           isCrossedOut
-                            ? 'opacity-40 bg-gray-200/40 border-gray-300 line-through'
-                            : 'bg-white/90 hover:bg-white border-blue-200/70 shadow-2xs hover:shadow-xs'
+                            ? 'opacity-40 line-through'
+                            : 'hover:bg-amber-100/40 rounded-lg'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          {/* Contenu principal */}
-                          <div className="flex-grow space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {/* 1. Type d'écriture tout devant */}
-                              <span className={`text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border flex-shrink-0 shadow-2xs ${getBadgeClass(sale.pen_color, sale.type, sale.notes)}`}>
-                                {getPenLabel(sale.pen_color, sale.type, sale.notes)}
-                              </span>
+                        <div className="flex items-center justify-between gap-2">
+                          {/* Étiquette propre dans la marge gauche + Contenu manuscrit aéré */}
+                          <div className="flex items-start gap-2.5 flex-grow min-w-0">
+                            <span
+                              className={`w-11 sm:w-12 pt-0.5 text-[9px] sm:text-[10px] font-mono font-extrabold uppercase tracking-wider flex-shrink-0 select-none ${shortMarginTag.cls}`}
+                              title={getPenLabel(sale.pen_color, sale.type, sale.notes)}
+                            >
+                              {shortMarginTag.text}
+                            </span>
 
-                              {/* 2. Heure propre sans secondes */}
-                              {cleanTime && (
-                                <span className="text-[10px] sm:text-[11px] font-mono text-gray-400 font-bold flex-shrink-0">
-                                  {cleanTime}
-                                </span>
-                              )}
-
-                              {/* 3. Texte manuscrit de l'écriture */}
-                              <span className={`text-xs sm:text-sm font-bold break-words whitespace-normal leading-snug ${inkClass}`}>
+                            <div className="flex-grow min-w-0 space-y-0.5">
+                              <div className={`text-xs sm:text-sm font-bold break-words whitespace-normal leading-snug ${inkClass}`}>
                                 {sale.notes || sale.client}
-                              </span>
-                            </div>
+                              </div>
 
-                            {/* Reste dû ou dette soldée */}
-                            {!isCrossedOut && (
-                              sale.debt > 0 ? (
-                                <div className="pl-4 text-[11px] text-amber-800 font-bold flex items-center gap-1 font-mono">
-                                  <AlertTriangle className="w-3 h-3 text-amber-600" />
-                                  <span>Dû : {formatPrice(sale.debt)} — {sale.client}</span>
-                                </div>
-                              ) : (sale.type === 'sale_credit' || sale.type === 'purchase_credit' || sale.pen_color === 'yellow' || sale.pen_color === 'purple') ? (
-                                <div className="pl-4 text-[11px] text-emerald-800 font-bold flex items-center gap-1 font-mono">
-                                  <span>✓ Crédit soldé ({sale.client})</span>
-                                </div>
-                              ) : null
-                            )}
+                              <div className="flex items-center gap-2 flex-wrap text-[10px] sm:text-[11px] font-mono text-stone-500">
+                                {cleanTime && <span>{cleanTime}</span>}
+                                {sale.client && sale.client !== 'Client anonyme' && sale.notes && (
+                                  <span className="truncate max-w-[140px]">· {sale.client}</span>
+                                )}
+                                {!isCrossedOut && sale.debt > 0 && (
+                                  <span className="text-amber-800 font-bold inline-flex items-center gap-0.5">
+                                    <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                    Dû : {formatPrice(sale.debt)}
+                                  </span>
+                                )}
+                                {!isCrossedOut && sale.debt <= 0 && (sale.type === 'sale_credit' || sale.type === 'purchase_credit' || sale.pen_color === 'yellow' || sale.pen_color === 'purple') && (
+                                  <span className="text-emerald-800 font-bold">✓ Soldé</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
-                          {/* Montant + Actions */}
-                          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                          {/* Montant + Actions en ligne compacte */}
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
                             {sale.type === 'client_request' ? (
-                              <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-lg font-mono bg-amber-100/90 text-amber-950 border border-amber-300 shadow-2xs flex items-center gap-1">
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md font-mono bg-amber-100/90 text-amber-950 border border-amber-300 flex items-center gap-1">
                                 <Lightbulb className="w-3 h-3 text-amber-800" />
                                 <span>Demande</span>
                               </span>
                             ) : (
-                              (() => {
-                                let badgeClass = 'bg-gray-100 text-gray-800 border-gray-200'
-                                let prefix = ''
-                                
-                                if (sale.pen_color === 'blue' || sale.type === 'sale' || sale.type === 'cash_in' || sale.type === 'payment_client') {
-                                  // Rentrée d'argent (Vente cash) - Couleur Bleue, avec +
-                                  badgeClass = 'bg-blue-50 text-blue-800 border-blue-200'
-                                  prefix = '+'
-                                } else if (sale.pen_color === 'yellow' || sale.type === 'sale_credit') {
-                                  // Vente à crédit - Couleur Jaune/Ambre, SANS SIGNE
-                                  badgeClass = 'bg-amber-50 text-amber-800 border-amber-200'
-                                  prefix = ''
-                                } else if (sale.pen_color === 'red' || sale.type === 'cash_out' || sale.type === 'payment_supplier' || (sale.type === 'cash_adjustment' && ((sale.notes || '').toLowerCase().includes('retrait') || sale.pen_color === 'red'))) {
-                                  // Sortie d'argent (Dépense) - Couleur Rouge, avec -
-                                  badgeClass = 'bg-rose-50 text-rose-800 border-rose-200'
-                                  prefix = '-'
-                                } else if (sale.pen_color === 'green' || sale.type === 'purchase_cash') {
-                                  // Achat Stock Cash - Couleur Verte, avec - (car l'argent sort)
-                                  badgeClass = 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                  prefix = '-'
-                                } else if (sale.pen_color === 'purple' || sale.type === 'purchase_credit') {
-                                  // Achat Crédit - Couleur Violette, SANS SIGNE
-                                  badgeClass = 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200'
-                                  prefix = ''
-                                }
-
-                                return (
-                                  <span className={`text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-lg font-mono tabular-nums border ${badgeClass}`}>
-                                    {prefix}{formatPrice(sale.total)}
-                                  </span>
-                                )
-                              })()
+                              <span className={`text-xs sm:text-sm font-bold font-mono tabular-nums whitespace-nowrap ${amountColorCls.cls}`}>
+                                {amountColorCls.prefix}{formatPrice(sale.total)}
+                              </span>
                             )}
 
                             {!isCrossedOut && (
-                              <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity relative">
+                              <div className="flex items-center gap-0.5 opacity-85 group-hover:opacity-100 transition-opacity relative">
                                 {/* Bouton Reçu WhatsApp Direct 1-Clic */}
                                 {onShareWhatsAppReceipt && sale.total > 0 && (sale.pen_color === 'blue' || sale.pen_color === 'yellow' || sale.type === 'cash_in' || sale.type === 'sale' || sale.type === 'sale_cash' || sale.type === 'sale_credit') && (
                                   <button
                                     type="button"
                                     onClick={() => onShareWhatsAppReceipt(sale)}
-                                    className="p-1 rounded-lg text-emerald-800 hover:bg-emerald-200/90 bg-emerald-100/90 border border-emerald-300 shadow-2xs transition-colors active:scale-[0.97] cursor-pointer"
+                                    className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors active:scale-[0.95] cursor-pointer"
                                     title="Reçu WhatsApp direct (1-Clic)"
                                   >
-                                    <Share2 className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.75} />
+                                    <Share2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                                   </button>
                                 )}
 
@@ -569,7 +550,7 @@ export const NotebookPage: React.FC<NotebookPageProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setActiveActionMenuSaleId(activeActionMenuSaleId === sale.id ? null : sale.id)}
-                                    className="p-1 rounded-lg text-amber-950 hover:bg-amber-200/90 bg-amber-100/90 border border-amber-300 shadow-2xs transition-colors cursor-pointer"
+                                    className="p-1 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-amber-200/70 transition-colors cursor-pointer"
                                     title="Actions sur cette écriture"
                                   >
                                     <MoreVertical className="w-3.5 h-3.5" />
