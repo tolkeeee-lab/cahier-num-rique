@@ -1436,10 +1436,6 @@ export default function JournalPage() {
             )}
           </div>
 
-          {/* Pied de page (FIXE) */}
-          <footer className="flex-shrink-0 text-center text-[10px] text-amber-900/60 font-mono py-1 uppercase tracking-normal border-t border-dashed border-amber-300/40 select-none">
-            CAHIER NO. 200 • WEST AFRICA MARKET RD.
-          </footer>
         </div>
       </div>
 
