@@ -48,10 +48,8 @@ const PLAN_OPTIONS: Array<{
   status: 'trial' | 'active' | 'lifetime'
 }> = [
   { value: 'trial', label: 'Essai · 0 F', mrr: 0, status: 'trial' },
-  { value: 'solo', label: 'Solo · 2 500 F/mois', mrr: 2500, status: 'active' },
   { value: 'pro', label: 'Pro · 5 000 F/mois', mrr: 5000, status: 'active' },
   { value: 'multi', label: 'Multi · 10 000 F/mois', mrr: 10000, status: 'active' },
-  { value: 'solo_annual', label: 'Solo Annuel · 25 000 F/an', mrr: 2083, annualTotal: 25000, status: 'active' },
   { value: 'pro_annual', label: 'Pro Annuel · 50 000 F/an', mrr: 4167, annualTotal: 50000, status: 'active' },
   { value: 'multi_annual', label: 'Multi Annuel · 100 000 F/an', mrr: 8333, annualTotal: 100000, status: 'active' },
   { value: 'lifetime', label: 'Accès à vie', mrr: 0, status: 'lifetime' },

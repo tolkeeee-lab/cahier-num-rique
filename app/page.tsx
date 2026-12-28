@@ -22,35 +22,20 @@ const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '229019290
 
 const PRICING_PLANS = [
   {
-    id: 'solo',
-    name: 'Boutique Solo',
-    tagline: 'Pour démarrer sereinement sur 1 point de vente',
-    monthly: 2500,
-    annual: 25000,
-    dailyHint: '85 F / jour',
-    featured: false,
-    features: [
-      '1 boutique · écritures illimitées',
-      'Mode hors-ligne + synchro PC & mobile',
-      'Gestion de stock & tarifs par paliers',
-      'Livre des dettes + relances WhatsApp 1-clic',
-    ],
-  },
-  {
     id: 'pro',
-    name: 'Pro & Équipe',
-    tagline: 'Le choix des boutiques avec vendeur ou gérant',
+    name: 'Boutique Pro',
+    tagline: 'Tout ce qu’il faut pour piloter votre boutique ou cafétéria',
     monthly: 5000,
     annual: 50000,
     dailyHint: '165 F / jour',
     featured: true,
     badge: 'Populaire',
     features: [
-      'Tout le plan Boutique Solo',
-      'Comptes employés (marges & achats masqués)',
-      'Clôture de caisse Z avec billetage',
-      'Comptabilité, bilan réel & export SYSCOHADA',
-      'Conseiller boutique IA inclus',
+      '1 boutique ou cafétéria · écritures illimitées',
+      'Mode hors-ligne + synchro temps réel PC & mobile',
+      'Stock, tarifs par paliers & relances dettes WhatsApp',
+      'Comptes employés (marges & achats masqués) + Clôture Z',
+      'Bilan mensuel PDF A4, inventaire physique & reçu billet',
     ],
   },
   {
@@ -519,7 +504,7 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-6 items-stretch">
           {PRICING_PLANS.map((plan) => {
             const amount = billingCycle === 'monthly' ? plan.monthly : plan.annual
             const periodLabel = billingCycle === 'monthly' ? '/ mois' : '/ an'

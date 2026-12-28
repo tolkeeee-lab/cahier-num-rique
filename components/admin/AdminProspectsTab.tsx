@@ -154,7 +154,7 @@ export const AdminProspectsTab: React.FC = () => {
     const waNumber = normalizeBeninWhatsApp(p.phone)
     const message = isFollowUp
       ? `Bonjour ${p.name} ! Petit coucou suite à notre échange sur *Cahier Numérique* 🙂 Si vous voulez tester gratuitement 14 jours sur 2 ou 3 de vos produits, je peux vous aider en 3 minutes aujourd'hui : https://cahier-num-rique.vercel.app`
-      : `Bonjour ${p.name} !\nSuite à notre rencontre, voici le lien vers *Cahier Numérique*, l'application simple qui remplace le cahier papier de la boutique (tiroir-caisse exact, stock en temps réel, crédits clients, vrai bénéfice — même sans Internet).\n\nEssai gratuit 14 jours (puis dès 2 500 FCFA/mois par Mobile Money) :\nhttps://cahier-num-rique.vercel.app\n\nRépondez-moi « OK » si vous voulez que je configure vos premiers produits avec vous !`
+      : `Bonjour ${p.name} !\nSuite à notre rencontre, voici le lien vers *Cahier Numérique*, l'application simple qui remplace le cahier papier de la boutique (tiroir-caisse exact, stock en temps réel, crédits clients, vrai bénéfice — même sans Internet).\n\nEssai gratuit 14 jours (puis dès 5 000 FCFA/mois par Mobile Money) :\nhttps://cahier-num-rique.vercel.app\n\nRépondez-moi « OK » si vous voulez que je configure vos premiers produits avec vous !`
 
     if (p.status === 'to_contact') {
       updateStatus(p.id, 'contacted')
