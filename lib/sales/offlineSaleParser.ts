@@ -232,6 +232,7 @@ export function detectExpenseIntent(
 export function parseTextLocally(text: string, penColor: string, catalog?: any[]): ParsedSale {
   const articles: any[] = []
   let totalFacture = 0
+  let leadingClientCandidate: string | null = null
   
   const expanded = expandShorthandThousands(text)
   const rawCleaned = expanded.replace(/[,;\.\s]+$/, '').trim()
@@ -240,14 +241,62 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
     ? rawCleaned.split('\n')
     : (/,/g.test(rawCleaned) && /\d/.test(rawCleaned) ? rawCleaned.split(',') : [rawCleaned])
 
+  const LEADING_NON_CLIENT_WORDS = new Set([
+    'stock', 'achat', 'recette', 'vente', 'carton', 'cartons', 'boite', 'boîte', 'boites', 'boîtes',
+    'sac', 'sacs', 'pack', 'packs', 'casier', 'casiers', 'paquet', 'paquets', 'sachet', 'sachets',
+    'plateau', 'plateaux', 'bouteille', 'bouteilles', 'bidon', 'bidons', 'lot', 'demi', 'quart',
+    'demande', 'client', 'grossiste', 'fournisseur', 'table', 'plat', 'plats', 'verre', 'verres',
+    'bol', 'bols', 'pot', 'pots', 'tas', 'huile', 'lait', 'pain', 'eau', 'riz', 'sucre', 'savon',
+    'café', 'cafe', 'thé', 'the', 'jus', 'bière', 'biere', 'coca', 'fanta', 'sprite', 'omelette', 'spaghetti'
+  ])
+  const PURE_UNIT_WORDS = new Set([
+    'l', 'litre', 'litres', 'cl', 'ml', 'kg', 'g', 'gr', 'gramme', 'grammes', 'mg', 'cm', 'm', 'mm',
+    'f', 'fcfa', 'cfa', 'francs', 'mois', 'jour', 'jours', 'an', 'ans'
+  ])
+
   for (const seg of segments) {
     // Retirer les clauses client/paiement en fin de segment pour ne pas confondre "payé 1000" avec un prix unitaire
-    const cleanedText = seg
+    let cleanedText = seg
       .replace(/\s+(?:(?:payé|paye|recu|reçu|donne|donné|avance|reste|dette|credit|crédit|dû|du)\s+\d+(?:\s*(?:f|fcfa|cfa))?)+$/i, '')
       .replace(/\s+(?:client|grossiste|fournisseur)\s*[:=]?\s*[^,\n\r;]+$/i, '')
       .replace(/[,;\.\s]+$/, '')
       .trim()
     if (!cleanedText) continue
+
+    // Extraction naturelle du nom client en tête (ex: "Moussa 2 Spaghetti Omelette à 500", "Table 4 prend 3 repas 7500")
+    if (penColor !== 'red' && penColor !== 'green' && !/^\d/.test(cleanedText)) {
+      const verbClientMatch = cleanedText.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'\-]*(?:\s+[A-Za-zÀ-ÿ0-9'\-]+)?)\s+(?:prend|a\s+pris|commande|ach[eè]te)\s+(.+)$/i)
+      if (verbClientMatch) {
+        const cand = verbClientMatch[1].trim()
+        const rest = verbClientMatch[2].replace(/\s+(?:cr[eé]dit|dette)\s+(?=\d)/i, ' ').trim()
+        if (cand && rest) {
+          if (!leadingClientCandidate) leadingClientCandidate = cand
+          cleanedText = rest
+        }
+      } else if (penColor === 'yellow' || penColor === 'purple' || /(?:^|\s)(?:à|a|@)(?:\s|$)/i.test(cleanedText)) {
+        const leadClientMatch = cleanedText.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'\-]*(?:\s+[A-Za-zÀ-ÿ'\-]+)?)\s+(\d{1,3})\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s'-]*?)(?:\s+(?:à|a|@|pour))?\s+(\d{2,6})\s*(?:f|fcfa|cfa|francs)?$/i)
+        if (leadClientMatch) {
+          const cand = leadClientMatch[1].trim()
+          const itemPart = leadClientMatch[3].trim()
+          const candFirstWord = cand.split(/\s+/)[0].toLowerCase()
+          const itemFirstWord = itemPart.split(/\s+/)[0].toLowerCase()
+          const candLower = cand.toLowerCase()
+          const matchesCatalog = (catalog || []).some((p) => {
+            const pName = (p?.name || '').toLowerCase().trim()
+            return pName.length >= 2 && (pName === candLower || pName.startsWith(candLower + ' ') || candLower.startsWith(pName + ' '))
+          })
+
+          if (
+            !LEADING_NON_CLIENT_WORDS.has(candFirstWord) &&
+            !PURE_UNIT_WORDS.has(itemFirstWord) &&
+            !matchesCatalog
+          ) {
+            if (!leadingClientCandidate) leadingClientCandidate = cand
+            cleanedText = cleanedText.slice(cand.length).trim()
+          }
+        }
+      }
+    }
 
     const lotPourRegex = /^(\d+)\s+(?:pour|a|à)?\s*(\d{2,6})\s*(?:f|fcfa|cfa|francs)?\s+(.+)$/i
     const qtyItemPriceRegex = /^(\d+)\s+([A-Za-zÀ-ÿ0-9\s'-]+?)(?:\s+(?:à|a|@|pour))?\s+(\d{1,6})\s*(?:f|fcfa|cfa|francs)?$/i
@@ -474,7 +523,9 @@ export function parseTextLocally(text: string, penColor: string, catalog?: any[]
   let nomClient = "Client anonyme"
   const explicitClientMatch = text.match(/(?:client|grossiste|fournisseur)\s*[:=]?\s*([^,\n\r;]+?)(?=\s+(?:reste|dette|credit|crédit|payé|paye|recu|avance|total|\d+(?:\s+[a-zA-ZÀ-ÿ]|$)|$))/i)
   const pourClientMatch = text.match(/(?:^|\s)pour\s+([A-Za-zÀ-ÿ0-9]+(?:[-'\s][A-Za-zÀ-ÿ0-9]+)*?)(?=\s+(?:reste|dette|credit|crédit|payé|paye|recu|avance|total|\d+(?:\s+[a-zA-ZÀ-ÿ]|$)|$))/i)
-  const rawCandidate = explicitClientMatch ? explicitClientMatch[1].trim() : (pourClientMatch ? pourClientMatch[1].trim() : null)
+  const rawCandidate = explicitClientMatch
+    ? explicitClientMatch[1].trim()
+    : (pourClientMatch ? pourClientMatch[1].trim() : leadingClientCandidate)
   const reservedWords = new Set(['stock', 'achat', 'recette', 'vente', 'carton', 'boite', 'boîte', 'sac', 'pack', 'demande', 'reste', 'dette', 'credit', 'crédit', 'total', 'loyer', 'transport', 'lui', 'moi', 'elle', 'eux', 'ce', 'cet', 'cette', 'un', 'une', 'des', 'le', 'la', 'les', 'du'])
 
   if (rawCandidate) {

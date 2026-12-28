@@ -169,6 +169,14 @@ assert(parsedGloria.articles[0]?.nom === 'Gloria', `« Gloria 800 » préserve l
 assert(parsedPasta.articles[0]?.nom === 'Pasta', `« 2 Pasta 1000 » préserve le 'a' final (obtenu: ${parsedPasta.articles[0]?.nom})`)
 assert(parsedWithSep.articles[0]?.nom === 'Fanta' && parsedWithSep.total_facture === 1000, '« 2 Fanta à 500 » préserve Fanta et calcule 1 000 F')
 
+// Client en tête sur crédit / cafétéria (ex: "Moussa 2 Spaghetti Omelette à 500" = 1 000 F, client Moussa)
+const parsedMoussa = parseTextLocally('Moussa 2 Spaghetti Omelette à 500', 'yellow')
+assert(parsedMoussa.nom_client === 'Moussa', `« Moussa 2 Spaghetti Omelette à 500 » extrait client Moussa (obtenu: ${parsedMoussa.nom_client})`)
+assert(parsedMoussa.articles[0]?.quantite === 2 && parsedMoussa.articles[0]?.nom === 'Spaghetti Omelette', `« Moussa 2 Spaghetti Omelette à 500 » extrait qty=2 et Spaghetti Omelette (obtenu: ${parsedMoussa.articles[0]?.quantite} ${parsedMoussa.articles[0]?.nom})`)
+assert(parsedMoussa.total_facture === 1000 && parsedMoussa.montant_dette === 1000 && parsedMoussa.montant_paye === 0, `« Moussa 2 Spaghetti Omelette à 500 » calcule 1 000 F de dette (obtenu: total=${parsedMoussa.total_facture}, dette=${parsedMoussa.montant_dette})`)
+const parsedOilUnit = parseTextLocally('Huile Dinor 1 litre 1500', 'blue')
+assert(parsedOilUnit.nom_client === 'Client anonyme' && parsedOilUnit.total_facture === 1500, '« Huile Dinor 1 litre 1500 » ne confond pas Huile Dinor avec un client')
+
 // ── TEST 7 : Validation Zod des Payloads API ──
 console.log('\n--- 7. TEST VALIDATION ZOD DES PAYLOADS API ---')
 const invalidAdjust = validatePayload(stockAdjustSchema, { productId: '', quantity: -5, type: 'out' })
