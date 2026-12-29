@@ -187,3 +187,27 @@ $$;
 REVOKE ALL ON FUNCTION private.user_shop_ids() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.user_shop_ids() TO authenticated;
 
+-- Aligner également public.get_user_authorized_shop_ids() (utilisée par migration 015)
+-- sur la même source de vérité unique private.user_shop_ids()
+CREATE OR REPLACE FUNCTION public.get_user_authorized_shop_ids()
+RETURNS TABLE (shop_id VARCHAR)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role TEXT := COALESCE(auth.jwt()->>'role', '');
+BEGIN
+  IF v_role = 'service_role' THEN
+    RETURN QUERY SELECT id::VARCHAR FROM public.shops;
+    RETURN;
+  END IF;
+
+  RETURN QUERY SELECT u::VARCHAR FROM private.user_shop_ids() AS u;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_user_authorized_shop_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_user_authorized_shop_ids() TO authenticated, anon;
+
+
