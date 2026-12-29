@@ -105,9 +105,19 @@ export default function JournalPage() {
         localStorage.setItem('cahier_last_active_user', JSON.stringify(u))
         setUser(u)
       } else if (typeof navigator !== 'undefined' && navigator.onLine) {
-        // Si en ligne sans session Supabase réelle, ne jamais laisser un vieux compte démo/mock bloquer l'accès à l'écran de création de compte
-        const hasMockOnly = Boolean(localStorage.getItem('cahier_mock_session')) && !localStorage.getItem('cahier_last_active_user')
-        if (hasMockOnly) {
+        // En ligne sans session Supabase réelle : purger toute fausse session locale (ex: id non-UUID "swiftche01_gmail_com" ou mock)
+        // afin d'obliger une vraie authentification JWT Supabase et éviter les 401/RLS.
+        try {
+          const rawCached = localStorage.getItem('cahier_last_active_user') || localStorage.getItem('cahier_mock_session')
+          const parsedCached = rawCached ? JSON.parse(rawCached) : null
+          const cachedId = String(parsedCached?.id || '')
+          if (!cachedId || !isRealUuid(cachedId)) {
+            localStorage.removeItem('cahier_last_active_user')
+            localStorage.removeItem('cahier_mock_session')
+            setUser(null)
+          }
+        } catch {
+          localStorage.removeItem('cahier_last_active_user')
           localStorage.removeItem('cahier_mock_session')
           setUser(null)
         }
@@ -143,7 +153,10 @@ export default function JournalPage() {
     setAuthLoading(true)
     setAuthError(null)
     try {
-      if (isConfigured && password) {
+      if (isConfigured) {
+        if (!password || !password.trim()) {
+          throw new Error('Veuillez saisir votre mot de passe (ou utilisez « Connexion sans mot de passe »).')
+        }
         const { data, error } = await supabaseClient.auth.signInWithPassword({
           email: email.trim(),
           password,
