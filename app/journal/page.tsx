@@ -268,20 +268,39 @@ export default function JournalPage() {
         if (signUpUser) {
           const targetShopId = role === 'employee' ? (assignedShopId || signUpUser.id) : signUpUser.id
           try {
-            // Nettoyer toute invitation précédente résiduelle pour cet e-mail pour éviter les doublons
-            await supabaseClient.from('employees').delete().eq('email', cleanEmail)
-
-            await supabaseClient.from('employees').upsert([
-              {
-                id: signUpUser.id,
-                shop_id: targetShopId,
-                name: cleanName,
-                email: cleanEmail,
-                role: role,
+            if (role === 'employee') {
+              // Utiliser la RPC SECURITY DEFINER pour contourner employees_owner_insert en toute sécurité
+              const joinCode = (shopCode || '').trim().toUpperCase() || targetShopId
+              const { error: joinErr } = await supabaseClient.rpc('join_shop_by_code', {
+                p_shop_code: joinCode,
+                p_name: cleanName,
+              })
+              if (joinErr) {
+                console.warn('[Signup] RPC join_shop_by_code indisponible, fallback upsert:', joinErr.message)
+                await supabaseClient.from('employees').upsert([
+                  {
+                    id: signUpUser.id,
+                    user_id: signUpUser.id,
+                    shop_id: targetShopId,
+                    name: cleanName,
+                    email: cleanEmail,
+                    role: 'employee',
+                  }
+                ], { onConflict: 'id' })
               }
-            ], { onConflict: 'id' })
+            } else {
+              await supabaseClient.from('employees').delete().eq('email', cleanEmail)
+              await supabaseClient.from('employees').upsert([
+                {
+                  id: signUpUser.id,
+                  user_id: signUpUser.id,
+                  shop_id: targetShopId,
+                  name: cleanName,
+                  email: cleanEmail,
+                  role: role,
+                }
+              ], { onConflict: 'id' })
 
-            if (role === 'owner') {
               const code = formatShortShopCode(signUpUser.id)
               await supabaseClient.from('shops').upsert([
                 {

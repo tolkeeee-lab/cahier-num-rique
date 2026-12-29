@@ -109,6 +109,21 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
 
             if (empErr && empErr.message !== 'timeout') console.warn('[ShopManager] employees query:', empErr.message)
 
+            // Auto-réparation : si l'employé s'est inscrit avant la migration 020 (ligne employees absente)
+            // mais possède shop_id dans ses user_metadata, rattacher automatiquement via join_shop_by_code.
+            if ((!empRows || empRows.length === 0) && isEmployeeFromMeta && mappedUser?.shop_id) {
+              try {
+                const { data: joined } = await supabaseClient.rpc('join_shop_by_code', {
+                  p_shop_code: mappedUser.shop_id,
+                  p_name: null,
+                })
+                if (joined?.shop_id) {
+                  assignedShopId = joined.shop_id
+                  if (joined.shop_name) assignedShopName = joined.shop_name
+                }
+              } catch {}
+            }
+
             if (empRows && empRows.length > 0) {
               // 1. Chercher d'abord une ligne qui possède un VRAI UUID
               let bestRow = empRows.find(r => isRealUuid(r.shop_id)) || empRows[0]
