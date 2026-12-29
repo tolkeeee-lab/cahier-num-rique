@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { User, Mail, Lock, Store, Key, ArrowRight, ShieldCheck, Users, Info } from 'lucide-react'
+import { User, Mail, Lock, Store, Key, ArrowRight, ShieldCheck, Users, Info, Eye, EyeOff } from 'lucide-react'
 
 interface AuthSignupFormProps {
   onSignup: (name: string, email: string, password?: string, shopName?: string, role?: 'owner' | 'employee', shopCode?: string) => Promise<void>
@@ -18,6 +18,7 @@ export const AuthSignupForm: React.FC<AuthSignupFormProps> = ({
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [shopName, setShopName] = useState('')
   const [shopCode, setShopCode] = useState('')
 
@@ -115,13 +116,21 @@ export const AuthSignupForm: React.FC<AuthSignupFormProps> = ({
         <div className="relative">
           <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" strokeWidth={1.5} />
           <input
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
             required
-            className="w-full pl-9 pr-3 py-2.5 bg-white border border-stone-200 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-700"
+            className="w-full pl-9 pr-10 py-2.5 bg-white border border-stone-200 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-700"
           />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+            aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+          >
+            {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
+          </button>
         </div>
       </div>
 

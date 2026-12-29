@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Lock, Mail, ArrowRight, Wand2, CheckCircle2, KeyRound, MessageCircle } from 'lucide-react'
+import { Lock, Mail, ArrowRight, Wand2, CheckCircle2, KeyRound, MessageCircle, Eye, EyeOff } from 'lucide-react'
 
 const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || '2290192901817').replace(/[^\d]/g, '')
 
@@ -22,6 +22,7 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
 }) => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [mode, setMode] = useState<'password' | 'magic' | 'reset'>('password')
   const [resetSent, setResetSent] = useState(false)
 
@@ -101,13 +102,21 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
           <div className="relative">
             <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" strokeWidth={1.5} />
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="w-full pl-9 pr-3 py-2.5 bg-white border border-stone-200 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-700"
+              className="w-full pl-9 pr-10 py-2.5 bg-white border border-stone-200 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-emerald-700"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+              aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
+            </button>
           </div>
         </div>
       )}
