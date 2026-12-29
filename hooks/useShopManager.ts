@@ -49,7 +49,13 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
   const initializedUserIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!mappedUser?.id) return
+    if (!mappedUser?.id) {
+      initializedUserIdRef.current = null
+      setEmployeeRole(null)
+      setUserShops([])
+      setSelectedShopId('')
+      return
+    }
 
     const uId = mappedUser.id
     if (initializedUserIdRef.current === uId) {
@@ -94,15 +100,23 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
           let assignedRole = mappedUser?.role || 'employee'
           let assignedShopName = mappedUser?.shop_name || 'Boutique Assignée'
 
-          if (uEmail) {
+          if (uEmail || uId) {
             const timeoutPromise = new Promise<{ data: null; error: { message: string } }>((resolve) =>
-              setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), 3500)
+              setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), 7000)
             )
+
+            const orClauses: string[] = []
+            if (isRealUuid(uId)) {
+              orClauses.push(`id.eq.${uId}`, `user_id.eq.${uId}`)
+            }
+            if (uEmail) {
+              orClauses.push(`email.ilike.${uEmail}`)
+            }
 
             const empPromise = supabaseClient
               .from('employees')
               .select('id, shop_id, name, role, created_at')
-              .eq('email', uEmail)
+              .or(orClauses.join(','))
               .order('created_at', { ascending: false })
 
             const { data: empRows, error: empErr } = await Promise.race([empPromise, timeoutPromise])
