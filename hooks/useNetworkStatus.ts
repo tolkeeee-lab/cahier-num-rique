@@ -30,7 +30,7 @@ async function checkRealConnectivity(): Promise<boolean> {
     const response = await fetch('/api/sales', {
       method: 'HEAD',
       cache: 'no-store',
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(6000),
     })
     return response.status < 500
   } catch {
@@ -40,7 +40,7 @@ async function checkRealConnectivity(): Promise<boolean> {
         method: 'HEAD',
         mode: 'no-cors',
         cache: 'no-store',
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(5000),
       })
       return true
     } catch {

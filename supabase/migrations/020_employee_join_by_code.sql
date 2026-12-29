@@ -115,3 +115,75 @@ $$;
 
 REVOKE ALL ON FUNCTION public.join_shop_by_code(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.join_shop_by_code(TEXT, TEXT) TO authenticated;
+
+-- ============================================================================
+-- Mise à jour de private.user_shop_ids() :
+-- Garantit que le propriétaire ET ses employés autorisés voient exactement
+-- les mêmes écritures (UUID boutique + shop_code + alias legacy owner_id de
+-- la boutique principale uniquement, sans jamais mélanger les autres boutiques).
+-- ============================================================================
+CREATE SCHEMA IF NOT EXISTS private;
+
+CREATE OR REPLACE FUNCTION private.user_shop_ids()
+RETURNS SETOF TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  WITH my_shops AS (
+    SELECT s.id, s.shop_code, s.owner_id, s.created_at
+    FROM public.shops AS s
+    WHERE s.owner_id = (SELECT auth.uid())
+
+    UNION
+
+    SELECT s.id, s.shop_code, s.owner_id, s.created_at
+    FROM public.employees AS e
+    JOIN public.shops AS s
+      ON (s.id::text = e.shop_id OR UPPER(TRIM(COALESCE(s.shop_code, ''))) = UPPER(TRIM(COALESCE(e.shop_id, ''))))
+    WHERE e.shop_id IS NOT NULL
+      AND (
+        e.id = (SELECT auth.uid())
+        OR e.user_id = (SELECT auth.uid())
+        OR (
+          NULLIF(LOWER(TRIM(e.email)), '') IS NOT NULL
+          AND LOWER(TRIM(e.email)) = LOWER(TRIM(COALESCE((SELECT auth.jwt()->>'email'), '')))
+        )
+      )
+  )
+  -- 1. UUID officiel de chaque boutique autorisée
+  SELECT ms.id::text FROM my_shops ms
+  UNION
+  -- 2. Code court officiel (BTQ-XXXXX) si renseigné
+  SELECT ms.shop_code::text FROM my_shops ms WHERE NULLIF(TRIM(COALESCE(ms.shop_code, '')), '') IS NOT NULL
+  UNION
+  -- 3. Alias legacy owner_id UNIQUEMENT pour la boutique principale (1re créée) de ce propriétaire
+  SELECT ms.owner_id::text
+  FROM my_shops ms
+  WHERE ms.owner_id IS NOT NULL
+    AND ms.id = (
+      SELECT s2.id
+      FROM public.shops s2
+      WHERE s2.owner_id = ms.owner_id
+      ORDER BY s2.created_at ASC
+      LIMIT 1
+    )
+  UNION
+  -- 4. Fallback direct employees.shop_id (si la ligne shops n'existe pas encore)
+  SELECT e.shop_id::text
+  FROM public.employees AS e
+  WHERE e.shop_id IS NOT NULL
+    AND (
+      e.id = (SELECT auth.uid())
+      OR e.user_id = (SELECT auth.uid())
+      OR (
+        NULLIF(LOWER(TRIM(e.email)), '') IS NOT NULL
+        AND LOWER(TRIM(e.email)) = LOWER(TRIM(COALESCE((SELECT auth.jwt()->>'email'), '')))
+      )
+    )
+$$;
+
+REVOKE ALL ON FUNCTION private.user_shop_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.user_shop_ids() TO authenticated;
+

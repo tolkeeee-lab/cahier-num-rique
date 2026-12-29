@@ -203,7 +203,12 @@ export async function GET(request: NextRequest) {
     const { shop, client: dbClient } = await requireShopAccess(request, requestedShopId)
     const shopId = shop.id
     const dateParam = request.nextUrl.searchParams.get('date')
-    const sales = await fetchSalesHistory(dateParam === 'all' ? null : dateParam, shopId, dbClient)
+    const extraShopIds: string[] = []
+    if (shop.shopCode) extraShopIds.push(shop.shopCode)
+    if (shop.isPrimaryShop && shop.ownerId && shop.ownerId !== shopId) {
+      extraShopIds.push(shop.ownerId)
+    }
+    const sales = await fetchSalesHistory(dateParam === 'all' ? null : dateParam, shopId, dbClient, extraShopIds)
     const cashDrawer = await getCurrentCash(shopId, dbClient)
     return NextResponse.json({ sales, cashDrawer })
   } catch (err: unknown) {

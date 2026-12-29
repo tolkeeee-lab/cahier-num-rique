@@ -35,13 +35,25 @@ export async function feedMarketKnowledge(
 }
 
 
-export async function fetchSalesHistory(dateParam: string | null, shopId: string, client?: any) {
+export async function fetchSalesHistory(
+  dateParam: string | null,
+  shopId: string,
+  client?: any,
+  extraShopIds: string[] = []
+) {
   if (!isSupabaseConfigured()) {
     return []
   }
 
   const db = client || supabase
   if (!db) return []
+
+  const allShopIds = Array.from(
+    new Set([
+      ...getDualShopIds(shopId),
+      ...extraShopIds.filter(Boolean).flatMap((id) => getDualShopIds(id)),
+    ])
+  )
 
   try {
     let query = db
@@ -66,7 +78,7 @@ export async function fetchSalesHistory(dateParam: string | null, shopId: string
           category
         )
       `)
-      .in('shop_id', getDualShopIds(shopId))
+      .in('shop_id', allShopIds)
       .order('created_at', { ascending: false })
 
     if (dateParam === 'today') {

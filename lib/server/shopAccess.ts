@@ -43,6 +43,8 @@ export function getAuthorizedServerClient(accessToken?: string) {
 export type AuthorizedShop = {
   id: string
   shopCode: string | null
+  ownerId: string | null
+  isPrimaryShop: boolean
   role: string
 }
 
@@ -189,11 +191,27 @@ export async function requireShopAccess(
     throw error
   }
 
+  // Détermine si cette boutique est la boutique principale historique du propriétaire
+  // (afin que patron ET employés retrouvent exactement les mêmes ventes historiques sans mélanger les autres boutiques).
+  let isPrimaryShop = Boolean(shop.owner_id && shop.id === shop.owner_id)
+  if (!isPrimaryShop && shop.owner_id) {
+    try {
+      const { data: firstShop } = await client
+        .from('shops')
+        .select('id')
+        .eq('owner_id', shop.owner_id)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+      isPrimaryShop = Boolean(firstShop?.id && firstShop.id === shop.id)
+    } catch {}
+  }
+
   if (shop.owner_id === user.id) {
     return {
       user,
       accessToken,
-      shop: { id: shop.id, shopCode: shop.shop_code, role: 'owner' },
+      shop: { id: shop.id, shopCode: shop.shop_code, ownerId: shop.owner_id, isPrimaryShop, role: 'owner' },
       client,
     }
   }
@@ -237,6 +255,8 @@ export async function requireShopAccess(
     shop: {
       id: shop.id,
       shopCode: shop.shop_code,
+      ownerId: shop.owner_id,
+      isPrimaryShop,
       role: employee.role || 'employee',
     },
     client,
