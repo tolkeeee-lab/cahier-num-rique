@@ -10,6 +10,7 @@ export interface AuthScreenProps {
   onLogin?: (email: string, password?: string) => Promise<void>
   onSignup?: (name: string, email: string, password?: string, shopName?: string, role?: 'owner' | 'employee', shopCode?: string) => Promise<void>
   onMagicLink?: (email: string) => Promise<void>
+  onResetPassword?: (email: string) => Promise<boolean>
   onBypass?: (role?: any) => void
   onLoginSuccess?: (usr?: any) => void
   loading?: boolean
@@ -21,6 +22,7 @@ export function AuthScreen({
   onLogin = async () => {},
   onSignup = async () => {},
   onMagicLink,
+  onResetPassword,
   loading = false,
   error = null,
 }: AuthScreenProps) {
@@ -64,6 +66,7 @@ export function AuthScreen({
           <AuthLoginForm
             onLogin={onLogin}
             onMagicLink={onMagicLink}
+            onResetPassword={onResetPassword}
             loading={loading}
             error={error}
           />

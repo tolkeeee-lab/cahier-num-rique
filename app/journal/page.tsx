@@ -368,6 +368,32 @@ export default function JournalPage() {
     }
   }
 
+  const handleResetPassword = async (email: string): Promise<boolean> => {
+    setAuthLoading(true)
+    setAuthError(null)
+    try {
+      if (!isConfigured) {
+        setAuthError('Réinitialisation indisponible hors-ligne.')
+        return false
+      }
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/auth/reset-password` : undefined,
+      })
+      if (error) throw error
+      return true
+    } catch (err: any) {
+      const msg = err?.message || ''
+      if (msg.toLowerCase().includes('rate limit')) {
+        setAuthError('Trop de demandes récentes. Patientez quelques minutes ou utilisez la connexion sans mot de passe.')
+      } else {
+        setAuthError(msg || "Impossible d'envoyer le lien de réinitialisation.")
+      }
+      return false
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
   const handleLogout = async () => {
     if (isConfigured) {
       await supabaseClient.auth.signOut().catch(() => {})
@@ -886,6 +912,7 @@ export default function JournalPage() {
         onLogin={handleLogin}
         onSignup={handleSignup}
         onMagicLink={handleMagicLink}
+        onResetPassword={handleResetPassword}
         loading={authLoading}
         error={authError}
         onBypass={(role) => setUser({ id: 'demo', email: 'demo@cahier.app', role })}
