@@ -111,7 +111,7 @@ export default function LandingPage() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <a
               href="#tarifs"
               className="hidden sm:inline text-xs font-medium text-stone-600 hover:text-stone-900 transition-colors"
@@ -120,16 +120,22 @@ export default function LandingPage() {
             </a>
             <Link
               href="/presentation"
-              className="text-xs font-medium text-stone-600 hover:text-stone-900 transition-colors flex items-center gap-1.5"
+              className="hidden sm:flex text-xs font-medium text-stone-600 hover:text-stone-900 transition-colors items-center gap-1.5"
             >
               <Play className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.75} />
               <span>Démo</span>
             </Link>
             <Link
               href="/journal"
+              className="text-xs font-medium text-stone-700 hover:text-stone-950 transition-colors"
+            >
+              Se connecter
+            </Link>
+            <Link
+              href="/journal?mode=signup"
               className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16)]"
             >
-              Ouvrir mon cahier
+              Créer un compte
             </Link>
           </div>
         </nav>
@@ -158,19 +164,18 @@ export default function LandingPage() {
 
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <Link
-              href="/journal"
+              href="/journal?mode=signup"
               className="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16),0_2px_8px_-2px_rgba(6,78,59,0.28)] flex items-center justify-center gap-2 group"
             >
-              <span>Ouvrir mon cahier</span>
+              <span>Créer mon cahier gratuit</span>
               <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} />
             </Link>
 
             <Link
-              href="/presentation"
+              href="/journal"
               className="px-5 py-3.5 bg-[#faf5e8] hover:bg-[#efe6d1] border border-[#e2d6be] text-stone-800 text-sm font-medium rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.85)] flex items-center justify-center gap-2"
             >
-              <Play className="w-4 h-4 text-emerald-700" strokeWidth={1.75} />
-              <span>Voir la démo</span>
+              <span>J&apos;ai déjà un compte</span>
             </Link>
           </div>
 
@@ -583,7 +588,7 @@ export default function LandingPage() {
                     <span>S&apos;abonner via WhatsApp</span>
                   </a>
                   <Link
-                    href="/journal"
+                    href="/journal?mode=signup"
                     className={`w-full py-2 px-4 rounded-xl text-[11px] font-medium flex items-center justify-center transition-colors ${
                       plan.featured
                         ? 'text-emerald-100 hover:bg-white/10'
@@ -613,10 +618,10 @@ export default function LandingPage() {
         </p>
         <div className="pt-2">
           <Link
-            href="/journal"
+            href="/journal?mode=signup"
             className="inline-flex items-center gap-2 px-7 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.97] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16),0_2px_8px_-2px_rgba(6,78,59,0.28)]"
           >
-            <span>Ouvrir mon cahier de caisse</span>
+            <span>Créer mon cahier gratuit</span>
             <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
           </Link>
         </div>

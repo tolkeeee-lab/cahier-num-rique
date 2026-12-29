@@ -6,6 +6,7 @@ import { AuthLoginForm } from './auth/AuthLoginForm'
 import { AuthSignupForm } from './auth/AuthSignupForm'
 
 export interface AuthScreenProps {
+  initialMode?: 'login' | 'signup'
   onLogin?: (email: string, password?: string) => Promise<void>
   onSignup?: (name: string, email: string, password?: string, shopName?: string, role?: 'owner' | 'employee', shopCode?: string) => Promise<void>
   onMagicLink?: (email: string) => Promise<void>
@@ -16,13 +17,14 @@ export interface AuthScreenProps {
 }
 
 export function AuthScreen({
+  initialMode = 'login',
   onLogin = async () => {},
   onSignup = async () => {},
   onMagicLink,
   loading = false,
   error = null,
 }: AuthScreenProps) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<'login' | 'signup'>(initialMode)
   const [shaking, setShaking] = useState(false)
 
   useEffect(() => {

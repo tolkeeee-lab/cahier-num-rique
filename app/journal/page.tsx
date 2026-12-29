@@ -68,9 +68,16 @@ import { Send, Loader, Zap, ScanLine, Clock, Share2, X, ShieldCheck, Ban, Messag
 export default function JournalPage() {
   const isConfigured = isSupabaseClientConfigured()
   const [mounted, setMounted] = useState(false)
+  const [initialAuthMode, setInitialAuthMode] = useState<'login' | 'signup'>('login')
 
   useEffect(() => {
     setMounted(true)
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('mode') === 'signup' || params.get('signup') === '1') {
+        setInitialAuthMode('signup')
+      }
+    }
   }, [])
 
   // ── Utilisateur connecté & Session Supabase synchronisée ────────────────────
@@ -97,6 +104,13 @@ export default function JournalPage() {
         localStorage.removeItem('cahier_logged_out_flag')
         localStorage.setItem('cahier_last_active_user', JSON.stringify(u))
         setUser(u)
+      } else if (typeof navigator !== 'undefined' && navigator.onLine) {
+        // Si en ligne sans session Supabase réelle, ne jamais laisser un vieux compte démo/mock bloquer l'accès à l'écran de création de compte
+        const hasMockOnly = Boolean(localStorage.getItem('cahier_mock_session')) && !localStorage.getItem('cahier_last_active_user')
+        if (hasMockOnly) {
+          localStorage.removeItem('cahier_mock_session')
+          setUser(null)
+        }
       }
     }).catch(() => {})
 
@@ -845,10 +859,11 @@ export default function JournalPage() {
     )
   }
 
-  // ── Garde d'authentification ───────────────────────────────────────────────
-  if (!user && isConfigured) {
+  // ── Garde d'authentification (toujours exigée si aucun compte actif) ───────
+  if (!user) {
     return (
       <AuthScreen
+        initialMode={initialAuthMode}
         onLogin={handleLogin}
         onSignup={handleSignup}
         onMagicLink={handleMagicLink}
