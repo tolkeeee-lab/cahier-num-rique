@@ -50,9 +50,57 @@ export interface TranslatedError {
 const STORAGE_KEY = 'cahier_error_logs'
 const MAX_LOGS = 50
 const DEFAULT_SUPPORT_PHONE = '+2290192901817'
+const CLOUD_DEDUP_WINDOW_MS = 60_000
 
 // Mémoire de secours si localStorage est indisponible ou saturé
 let inMemoryLogs: AppErrorRecord[] = []
+const recentCloudKeys = new Map<string, number>()
+
+/**
+ * Remonte silencieusement l'erreur vers Supabase (`app_error_logs`) avec
+ * anti-spam (1 envoi max par erreur unique toutes les 60s) et zéro crash.
+ */
+function reportErrorToCloud(record: AppErrorRecord): void {
+  if (typeof window === 'undefined' || !navigator.onLine) return
+  // Éviter toute boucle infinie sur la table de logs elle-même
+  if ((record.technicalMessage || '').includes('app_error_logs')) return
+
+  const dedupKey = `${record.category}:${(record.technicalMessage || '').slice(0, 100)}`
+  const now = Date.now()
+  const lastSent = recentCloudKeys.get(dedupKey) || 0
+  if (now - lastSent < CLOUD_DEDUP_WINDOW_MS) return
+  recentCloudKeys.set(dedupKey, now)
+
+  // Import dynamique pour ne jamais alourdir le bundle ni créer de cycle d'imports
+  import('@/lib/supabaseClient')
+    .then(async ({ supabaseClient, isSupabaseClientConfigured }) => {
+      if (!isSupabaseClientConfigured()) return
+      const { data: { session } } = await supabaseClient.auth.getSession()
+      if (!session?.user) return
+
+      const statusCode =
+        typeof record.context?.status === 'number' ? record.context.status : null
+
+      await supabaseClient.from('app_error_logs').insert([
+        {
+          app_name: 'cahier-num-rique',
+          shop_id: record.shopId || null,
+          user_id: session.user.id,
+          user_email: session.user.email || null,
+          category: record.category,
+          status_code: statusCode,
+          url: (record.url || '').slice(0, 500),
+          message: (record.technicalMessage || record.title || 'Erreur').slice(0, 1000),
+          stack: record.stack ? record.stack.slice(0, 2000) : null,
+          context_json: record.context || null,
+          user_agent: (record.userAgent || '').slice(0, 300),
+        },
+      ])
+    })
+    .catch(() => {
+      // Silencieux : la télémétrie ne doit jamais perturber l'application
+    })
+}
 
 /**
  * Traduit une erreur brute (Error, DOMException, objet Supabase, chaîne)
@@ -276,6 +324,7 @@ export function captureAppError(
     }
 
     saveRecordLocally(record)
+    reportErrorToCloud(record)
 
     if (typeof window !== 'undefined') {
       try {

@@ -1,6 +1,7 @@
 'use client'
 
 import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
+import { captureAppError } from '@/lib/errorDiagnostics'
 
 let installed = false
 let cachedAccessToken: string | null = null
@@ -76,6 +77,24 @@ export function installAuthenticatedApiFetch(): void {
       }
     }
 
-    return originalFetch(input, { ...init, headers })
+    const response = await originalFetch(input, { ...init, headers })
+
+    // Journaliser automatiquement toute erreur HTTP API (4xx/5xx) hors pings HEAD / version
+    const method = (init?.method || (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET')).toUpperCase()
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    if (
+      response.status >= 400 &&
+      method !== 'HEAD' &&
+      !urlStr.includes('/api/version')
+    ) {
+      captureAppError(new Error(`HTTP ${response.status} sur ${method} ${urlStr}`), {
+        source: 'api_fetch_interceptor',
+        status: response.status,
+        method,
+        endpoint: urlStr,
+      })
+    }
+
+    return response
   }
 }
