@@ -4,23 +4,28 @@ import React, { useState } from 'react'
 import { User, Mail, Lock, Store, Key, ArrowRight, ShieldCheck, Users, Info, Eye, EyeOff } from 'lucide-react'
 
 interface AuthSignupFormProps {
+  initialInviteCode?: string
+  initialName?: string
   onSignup: (name: string, email: string, password?: string, shopName?: string, role?: 'owner' | 'employee', shopCode?: string) => Promise<void>
   loading?: boolean
   error?: string | null
 }
 
 export const AuthSignupForm: React.FC<AuthSignupFormProps> = ({
+  initialInviteCode = '',
+  initialName = '',
   onSignup,
   loading = false,
   error,
 }) => {
-  const [role, setRole] = useState<'owner' | 'employee'>('owner')
-  const [name, setName] = useState('')
+  const hasInvite = Boolean(initialInviteCode.trim())
+  const [role, setRole] = useState<'owner' | 'employee'>(hasInvite ? 'employee' : 'owner')
+  const [name, setName] = useState(initialName)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [shopName, setShopName] = useState('')
-  const [shopCode, setShopCode] = useState('')
+  const [shopCode, setShopCode] = useState(initialInviteCode.toUpperCase())
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -35,6 +40,14 @@ export const AuthSignupForm: React.FC<AuthSignupFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      {hasInvite && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+          <Key className="w-4 h-4 text-emerald-700 shrink-0" strokeWidth={1.75} />
+          <span>
+            Invitation boutique <strong className="font-mono">{initialInviteCode.toUpperCase()}</strong> détectée — créez votre accès vendeur ci-dessous.
+          </span>
+        </div>
+      )}
       {error && (
         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
           {error}

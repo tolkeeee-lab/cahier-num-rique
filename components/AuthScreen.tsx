@@ -7,6 +7,8 @@ import { AuthSignupForm } from './auth/AuthSignupForm'
 
 export interface AuthScreenProps {
   initialMode?: 'login' | 'signup'
+  initialInviteCode?: string
+  initialName?: string
   onLogin?: (email: string, password?: string) => Promise<void>
   onSignup?: (name: string, email: string, password?: string, shopName?: string, role?: 'owner' | 'employee', shopCode?: string) => Promise<void>
   onMagicLink?: (email: string) => Promise<void>
@@ -19,6 +21,8 @@ export interface AuthScreenProps {
 
 export function AuthScreen({
   initialMode = 'login',
+  initialInviteCode = '',
+  initialName = '',
   onLogin = async () => {},
   onSignup = async () => {},
   onMagicLink,
@@ -72,6 +76,8 @@ export function AuthScreen({
           />
         ) : (
           <AuthSignupForm
+            initialInviteCode={initialInviteCode}
+            initialName={initialName}
             onSignup={onSignup}
             loading={loading}
             error={error}

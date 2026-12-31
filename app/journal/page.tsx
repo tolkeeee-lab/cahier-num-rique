@@ -69,11 +69,22 @@ export default function JournalPage() {
   const isConfigured = isSupabaseClientConfigured()
   const [mounted, setMounted] = useState(false)
   const [initialAuthMode, setInitialAuthMode] = useState<'login' | 'signup'>('login')
+  const [initialInviteCode, setInitialInviteCode] = useState('')
+  const [initialInviteName, setInitialInviteName] = useState('')
 
   useEffect(() => {
     setMounted(true)
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
+      const inv = (params.get('invite') || '').trim().toUpperCase()
+      const invName = (params.get('name') || '').trim()
+      if (inv) {
+        setInitialInviteCode(inv)
+        setInitialAuthMode('signup')
+      }
+      if (invName) {
+        setInitialInviteName(invName)
+      }
       if (params.get('mode') === 'signup' || params.get('signup') === '1') {
         setInitialAuthMode('signup')
       }
@@ -922,6 +933,8 @@ export default function JournalPage() {
     return (
       <AuthScreen
         initialMode={initialAuthMode}
+        initialInviteCode={initialInviteCode}
+        initialName={initialInviteName}
         onLogin={handleLogin}
         onSignup={handleSignup}
         onMagicLink={handleMagicLink}
