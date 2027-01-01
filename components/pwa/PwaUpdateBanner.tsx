@@ -20,17 +20,6 @@ export function PwaUpdateBanner() {
   const waitingWorkerRef = useRef<ServiceWorker | null>(null)
   const refreshingRef = useRef(false)
 
-  const isUserActivelyTyping = () => {
-    if (typeof document === 'undefined') return false
-    const el = document.activeElement as HTMLElement | null
-    if (!el) return false
-    const tag = el.tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) {
-      return true
-    }
-    return false
-  }
-
   const applyUpdate = useCallback(async (targetBuildId?: string) => {
     if (refreshingRef.current) return
     setIsUpdating(true)
@@ -76,16 +65,6 @@ export function PwaUpdateBanner() {
       const data = await res.json()
       const remoteBuild = data?.buildId
       if (remoteBuild && remoteBuild !== 'dev' && remoteBuild !== CLIENT_BUILD_ID) {
-        const alreadyTried =
-          typeof sessionStorage !== 'undefined' &&
-          sessionStorage.getItem('pwa_auto_updated_build') === remoteBuild
-
-        // Mise à jour automatique silencieuse si l'utilisateur n'est pas en train de saisir
-        if (!alreadyTried && !isUserActivelyTyping()) {
-          await applyUpdate(remoteBuild)
-          return
-        }
-
         setUpdateAvailable(true)
         setDismissed(false)
         // Demander au navigateur de vérifier /sw.js en parallèle
@@ -96,7 +75,7 @@ export function PwaUpdateBanner() {
     } catch {
       // Silencieux en mode hors-ligne
     }
-  }, [applyUpdate])
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
