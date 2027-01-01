@@ -56,7 +56,15 @@ export function PwaUpdateBanner() {
     }
 
     refreshingRef.current = true
-    window.location.reload()
+    // Sur iOS/iPhone PWA, window.location.reload() peut servir le cache WebKit :
+    // ajouter un paramètre de version court force un vrai rechargement réseau propre.
+    try {
+      const nextUrl = new URL(window.location.href)
+      nextUrl.searchParams.set('_u', (targetBuildId || String(Date.now())).slice(0, 8))
+      window.location.replace(nextUrl.toString())
+    } catch {
+      window.location.reload()
+    }
   }, [])
 
   const checkServerVersion = useCallback(async () => {
@@ -150,20 +158,30 @@ export function PwaUpdateBanner() {
         runAllChecks()
       }
     }
+    const handlePageShow = () => {
+      runAllChecks()
+    }
+    const handleFocus = () => {
+      runAllChecks()
+    }
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('pageshow', handlePageShow)
+    window.addEventListener('focus', handleFocus)
 
     const handleOnline = () => {
       runAllChecks()
     }
     window.addEventListener('online', handleOnline)
 
-    const updateInterval = setInterval(runAllChecks, 2 * 60 * 1000)
+    const updateInterval = setInterval(runAllChecks, 60 * 1000)
 
     return () => {
       if (hasSW) {
         navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange)
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('pageshow', handlePageShow)
+      window.removeEventListener('focus', handleFocus)
       window.removeEventListener('online', handleOnline)
       clearInterval(updateInterval)
     }
