@@ -117,8 +117,12 @@ self.addEventListener('fetch', (event) => {
           const controller = new AbortController()
           const timeoutId = setTimeout(() => controller.abort(), 4000)
 
-          const response = await fetch(event.request, {
+          // Utiliser event.request.url (chaîne) au lieu de event.request :
+          // Safari/WebKit sur iPhone lève un TypeError si on passe un init { cache: 'no-store' }
+          // sur un Request en mode 'navigate', ce qui forçait le repli sur l'ancien cache !
+          const response = await fetch(event.request.url, {
             cache: 'no-store',
+            credentials: 'same-origin',
             signal: controller.signal,
           })
           clearTimeout(timeoutId)
