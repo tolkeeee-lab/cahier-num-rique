@@ -215,19 +215,21 @@ export default function JournalPage() {
 
       if (role === 'employee') {
         const rawCode = (shopCode || '').trim().toUpperCase()
-        if (!rawCode) throw new Error('Le code boutique du propriétaire est obligatoire.')
-        
-        // Résoudre l'UUID réel de la boutique du patron dans Supabase
-        assignedShopId = await findShopIdByCode(rawCode)
-        if (!assignedShopId || !isRealUuid(assignedShopId)) {
-          throw new Error('Code boutique introuvable ou incorrect. Demandez à votre patron de vérifier le Code Équipe affiché dans ses Paramètres.')
-        }
+        if (!rawCode) throw new Error('Le code boutique ou code d’invitation du propriétaire est obligatoire.')
 
-        // Tenter de récupérer le vrai nom de la boutique du patron
-        try {
-          const { data: sRow } = await supabaseClient.from('shops').select('name').eq('id', assignedShopId).maybeSingle()
-          if (sRow?.name) assignedShopName = sRow.name
-        } catch {}
+        // Pour un code sécurisé à usage unique `INV-XXXX`, la résolution et validation atomique
+        // se font côté serveur via la RPC `join_shop_by_code` juste après la création du compte.
+        if (!rawCode.startsWith('INV-')) {
+          assignedShopId = await findShopIdByCode(rawCode)
+          if (!assignedShopId || !isRealUuid(assignedShopId)) {
+            throw new Error('Code boutique introuvable ou incorrect. Demandez à votre patron de vérifier le Code Équipe affiché dans ses Paramètres.')
+          }
+
+          try {
+            const { data: sRow } = await supabaseClient.from('shops').select('name').eq('id', assignedShopId).maybeSingle()
+            if (sRow?.name) assignedShopName = sRow.name
+          } catch {}
+        }
       }
 
       if (isConfigured && password) {
@@ -293,13 +295,18 @@ export default function JournalPage() {
           const targetShopId = role === 'employee' ? (assignedShopId || signUpUser.id) : signUpUser.id
           try {
             if (role === 'employee') {
-              // Utiliser la RPC SECURITY DEFINER pour contourner employees_owner_insert en toute sécurité
+              // Utiliser la RPC SECURITY DEFINER pour valider INV-XXXX (usage unique) ou BTQ-XXXXX en toute sécurité
               const joinCode = (shopCode || '').trim().toUpperCase() || targetShopId
               const { error: joinErr } = await supabaseClient.rpc('join_shop_by_code', {
                 p_shop_code: joinCode,
                 p_name: cleanName,
               })
               if (joinErr) {
+                if (joinCode.startsWith('INV-')) {
+                  // Un code INV-XXXX révoqué, expiré ou déjà utilisé doit bloquer l'accès immédiatement
+                  await supabaseClient.auth.signOut().catch(() => {})
+                  throw new Error(joinErr.message || "Ce code d'invitation est invalide, expiré ou révoqué.")
+                }
                 console.warn('[Signup] RPC join_shop_by_code indisponible, fallback upsert:', joinErr.message)
                 await supabaseClient.from('employees').upsert([
                   {
@@ -338,6 +345,9 @@ export default function JournalPage() {
               ], { onConflict: 'id' })
             }
           } catch (e) {
+            if (role === 'employee' && (shopCode || '').trim().toUpperCase().startsWith('INV-')) {
+              throw e
+            }
             console.warn('Erreur insertion employés/patron/shops:', e)
           }
 

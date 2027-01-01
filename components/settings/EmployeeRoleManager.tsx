@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Users, UserPlus, Shield, Trash2, Copy, Check, MessageCircle, XCircle } from 'lucide-react'
 import { formatShortShopCode } from '@/lib/shopCodeUtils'
+import { supabaseClient, isSupabaseClientConfigured } from '@/lib/supabaseClient'
 
 interface Employee {
   id: string
@@ -40,6 +41,7 @@ export const EmployeeRoleManager: React.FC<EmployeeRoleManagerProps> = ({
   const [phoneInput, setPhoneInput] = useState('')
   const [roleInput, setRoleInput] = useState<'admin' | 'employee'>('employee')
   const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([])
+  const [isGenerating, setIsGenerating] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   // Option secondaire : ajout manuel par e-mail
@@ -51,10 +53,23 @@ export const EmployeeRoleManager: React.FC<EmployeeRoleManagerProps> = ({
   const shopCode = useMemo(() => (shopId ? formatShortShopCode(shopId) : ''), [shopId])
   const storageKey = shopId ? `cahier_pending_invites_${shopId}` : ''
 
+  const buildInviteUrl = (code: string, name: string) => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://cahier-num-rique.vercel.app'
+    const params = new URLSearchParams()
+    params.set('mode', 'signup')
+    if (code) params.set('invite', code)
+    if (name.trim()) params.set('name', name.trim())
+    return `${origin}/journal?${params.toString()}`
+  }
+
   useEffect(() => {
-    if (!storageKey || typeof window === 'undefined') return
+    if (!shopId || typeof window === 'undefined') return
+    // 1. Chargement local rapide
     try {
-      const raw = localStorage.getItem(storageKey)
+      const raw = storageKey ? localStorage.getItem(storageKey) : null
       if (raw) {
         const parsed = JSON.parse(raw)
         if (Array.isArray(parsed)) setPendingInvites(parsed)
@@ -64,7 +79,32 @@ export const EmployeeRoleManager: React.FC<EmployeeRoleManagerProps> = ({
     } catch {
       setPendingInvites([])
     }
-  }, [storageKey])
+
+    // 2. Source de vérité Supabase `shop_invites` (révocable en base + synchro PC/iPhone)
+    if (isSupabaseClientConfigured()) {
+      supabaseClient
+        .from('shop_invites')
+        .select('id, code, invitee_name, invitee_phone, role, status, created_at')
+        .eq('shop_id', shopId)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .then(({ data, error }) => {
+          if (!error && Array.isArray(data)) {
+            const mapped: PendingInvite[] = data.map((row: any) => ({
+              id: row.id,
+              name: row.invitee_name || 'Vendeur',
+              phone: row.invitee_phone || '',
+              role: row.role === 'admin' ? 'admin' : 'employee',
+              code: row.code,
+              inviteUrl: buildInviteUrl(row.code, row.invitee_name || ''),
+              createdAt: row.created_at || new Date().toISOString(),
+            }))
+            persistInvites(mapped)
+          }
+        })
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopId, storageKey])
 
   const persistInvites = (next: PendingInvite[]) => {
     setPendingInvites(next)
@@ -85,41 +125,81 @@ export const EmployeeRoleManager: React.FC<EmployeeRoleManagerProps> = ({
     [pendingInvites, activeNamesLower]
   )
 
-  const buildInviteUrl = (name: string) => {
-    const origin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'https://cahier-num-rique.vercel.app'
-    const params = new URLSearchParams()
-    params.set('mode', 'signup')
-    if (shopCode) params.set('invite', shopCode)
-    if (name.trim()) params.set('name', name.trim())
-    return `${origin}/journal?${params.toString()}`
-  }
-
-  const handleGenerateInvite = (e: React.FormEvent) => {
+  const handleGenerateInvite = async (e: React.FormEvent) => {
     e.preventDefault()
     const cleanName = nameInput.trim()
-    if (!cleanName || !shopCode) return
+    if (!cleanName || !shopId) return
 
-    const newInvite: PendingInvite = {
-      id: `inv_${Date.now()}`,
-      name: cleanName,
-      phone: phoneInput.trim(),
-      role: roleInput,
-      code: shopCode,
-      inviteUrl: buildInviteUrl(cleanName),
-      createdAt: new Date().toISOString(),
+    setIsGenerating(true)
+    setFeedback(null)
+
+    const randomDigits = Math.floor(1000 + Math.random() * 9000)
+    const uniqueCode = `INV-${randomDigits}`
+    let finalId = `inv_${Date.now()}`
+    let finalCode = shopCode
+
+    try {
+      if (isSupabaseClientConfigured()) {
+        const { data: { session } } = await supabaseClient.auth.getSession()
+        const { data, error } = await supabaseClient
+          .from('shop_invites')
+          .insert([
+            {
+              shop_id: shopId,
+              code: uniqueCode,
+              invitee_name: cleanName,
+              invitee_phone: phoneInput.trim() || null,
+              role: roleInput,
+              status: 'pending',
+              created_by: session?.user?.id || null,
+            },
+          ])
+          .select('id, code')
+          .single()
+
+        if (!error && data?.code) {
+          finalId = data.id
+          finalCode = data.code
+        } else if (error) {
+          console.warn('[ShopInvites] Table shop_invites indisponible, repli code boutique:', error.message)
+        }
+      }
+
+      const newInvite: PendingInvite = {
+        id: finalId,
+        name: cleanName,
+        phone: phoneInput.trim(),
+        role: roleInput,
+        code: finalCode,
+        inviteUrl: buildInviteUrl(finalCode, cleanName),
+        createdAt: new Date().toISOString(),
+      }
+
+      persistInvites([newInvite, ...pendingInvites])
+      setNameInput('')
+      setPhoneInput('')
+      setFeedback({
+        type: 'success',
+        msg: finalCode.startsWith('INV-')
+          ? `Code sécurisé à usage unique ${finalCode} généré pour ${cleanName}.`
+          : `Lien généré pour ${cleanName}. Exécutez la migration 022 pour activer les codes INV-XXXX à usage unique.`,
+      })
+    } finally {
+      setIsGenerating(false)
     }
-
-    persistInvites([newInvite, ...pendingInvites])
-    setNameInput('')
-    setPhoneInput('')
-    setFeedback({ type: 'success', msg: `Code généré pour ${cleanName}. Envoyez-lui son accès via WhatsApp ou Copier.` })
   }
 
-  const handleRevokePending = (id: string) => {
+  const handleRevokePending = async (id: string) => {
+    const target = pendingInvites.find((inv) => inv.id === id)
     persistInvites(pendingInvites.filter((inv) => inv.id !== id))
+    if (isSupabaseClientConfigured() && target && target.code.startsWith('INV-')) {
+      try {
+        await supabaseClient
+          .from('shop_invites')
+          .update({ status: 'revoked', updated_at: new Date().toISOString() })
+          .eq('id', id)
+      } catch {}
+    }
   }
 
   const handleCopyInvite = async (inv: PendingInvite) => {
@@ -258,11 +338,11 @@ export const EmployeeRoleManager: React.FC<EmployeeRoleManagerProps> = ({
           </div>
           <button
             type="submit"
-            disabled={!nameInput.trim() || !shopCode}
+            disabled={!nameInput.trim() || !shopId || isGenerating}
             className="px-4 py-2 bg-[#064e3b] hover:bg-[#075e47] active:scale-[0.97] text-white text-xs font-semibold rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <UserPlus className="w-4 h-4 text-amber-300" strokeWidth={1.75} />
-            <span>Générer code</span>
+            <span>{isGenerating ? 'Création...' : 'Générer code'}</span>
           </button>
         </div>
 
