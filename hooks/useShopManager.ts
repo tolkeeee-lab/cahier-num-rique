@@ -177,16 +177,24 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
                   }
                 }
 
-                // PRIORITÉ 1 : nom officiel depuis la table public.shops
+                // PRIORITÉ 1 : nom et activité officiels depuis la table public.shops
+                let assignedShopActivity = mappedUser?.activity || mappedUser?.user_metadata?.shop_activity || 'boutique'
+                let assignedShopCountry = 'BJ'
                 try {
                   const { data: sRow } = await supabaseClient
                     .from('shops')
-                    .select('name')
+                    .select('name, activity, country')
                     .eq('id', bestRow.shop_id)
                     .maybeSingle()
 
                   if (sRow?.name) {
                     assignedShopName = sRow.name
+                  }
+                  if (sRow?.activity) {
+                    assignedShopActivity = sRow.activity
+                  }
+                  if (sRow?.country) {
+                    assignedShopCountry = sRow.country
                   }
                 } catch {}
 
@@ -223,8 +231,8 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
                   const empShopObj: Shop = {
                     id: assignedShopId || '',
                     name: assignedShopName,
-                    activity: mappedUser?.activity || 'boutique',
-                    country: 'BJ',
+                    activity: assignedShopActivity,
+                    country: assignedShopCountry,
                   }
                   setUserShops([empShopObj])
                   setSelectedShopId(assignedShopId || '')
@@ -233,7 +241,8 @@ export function useShopManager(mappedUser: MappedUser | null | undefined) {
                 localStorage.setItem(`cahier_user_shops_${uId}`, JSON.stringify([{
                   id: assignedShopId || '',
                   name: assignedShopName,
-                  activity: mappedUser?.activity || 'boutique',
+                  activity: assignedShopActivity,
+                  country: assignedShopCountry,
                 }]))
                 localStorage.setItem(`cahier_shop_name_${assignedShopId}`, assignedShopName)
                 return

@@ -131,6 +131,7 @@ export async function POST(request: NextRequest) {
         full_name: finalName,
         shop_name: shop.name || 'Ma Boutique',
         shop_id: String(shop.id),
+        shop_activity: shop.activity || 'boutique',
         role: assignedRole,
       },
     })
@@ -205,6 +206,7 @@ export async function POST(request: NextRequest) {
             full_name: finalName,
             shop_name: shop.name || 'Ma Boutique',
             shop_id: String(shop.id),
+            shop_activity: shop.activity || 'boutique',
             role: assignedRole,
           },
         })
