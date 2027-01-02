@@ -13,7 +13,7 @@ import { ExpressAdjustmentModal } from '@/components/stock/ExpressAdjustmentModa
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal'
 import { StockFormState } from '@/components/stock/types'
 import { getItemPurchaseValue, formatPrice } from '@/components/stock/stockUtils'
-import { CheckCircle2, History, Package, Plus, Tag, TrendingUp, X } from 'lucide-react'
+import { CheckCircle2, History, Package, Plus, Tag, TrendingUp, Wallet, X } from 'lucide-react'
 import { exportProductsToCSV } from '@/lib/exportUtils'
 import {
   clearOfflineProducts,
@@ -964,6 +964,7 @@ export function StockManager({
     }
 
     let totalHistoricalPurchases = 0
+    let totalCumulativeCa = 0
     let realizedRevenue = 0
     let realizedCost = 0
     const productStats: Record<string, ProductPerformanceStats> = {}
@@ -1010,32 +1011,43 @@ export function StockManager({
         s.type !== 'client_request' &&
         s.type !== 'payment_client' &&
         s.type !== 'cash_adjustment' &&
-        Array.isArray(s.articles)
+        s.type !== 'kitchen_prep'
       ) {
-        for (const art of s.articles) {
-          const artName = (art.name || '').toLowerCase().trim()
-          if (!artName) continue
-          const prod = products.find((p) => p.name.toLowerCase().trim() === artName)
-          if (!prod) continue
+        if (!isScopeFiltered) {
+          totalCumulativeCa += Number(s.total ?? (s as any).total_amount ?? 0)
+        }
 
-          const qty = Number(art.quantity || 1)
-          const piecesSold = Number(art.pieces_count || qty)
-          const lineRevenue = Number(art.unit_price || 0) * qty
-          const lineCost = prod.unit_cost > 0
-            ? getItemPurchaseValue({ ...prod, current_stock: piecesSold } as any)
-            : 0
-          const lineProfit = prod.unit_cost > 0 ? Math.round(lineRevenue - lineCost) : 0
+        if (Array.isArray(s.articles)) {
+          for (const art of s.articles) {
+            const artName = (art.name || '').toLowerCase().trim()
+            if (!artName) continue
+            const qty = Number(art.quantity || 1)
+            const lineRevenue = Number(art.unit_price || 0) * qty
 
-          if (!productStats[artName]) {
-            productStats[artName] = { qtySold: 0, revenue: 0, profit: 0 }
-          }
-          productStats[artName].qtySold += piecesSold
-          productStats[artName].revenue += lineRevenue
-          productStats[artName].profit += lineProfit
+            if (isScopeFiltered && scopedNameSet.has(artName)) {
+              totalCumulativeCa += lineRevenue
+            }
 
-          if (prod.unit_cost > 0 && (!isScopeFiltered || scopedNameSet.has(artName))) {
-            realizedRevenue += lineRevenue
-            realizedCost += lineCost
+            const prod = products.find((p) => p.name.toLowerCase().trim() === artName)
+            if (!prod) continue
+
+            const piecesSold = Number(art.pieces_count || qty)
+            const lineCost = prod.unit_cost > 0
+              ? getItemPurchaseValue({ ...prod, current_stock: piecesSold } as any)
+              : 0
+            const lineProfit = prod.unit_cost > 0 ? Math.round(lineRevenue - lineCost) : 0
+
+            if (!productStats[artName]) {
+              productStats[artName] = { qtySold: 0, revenue: 0, profit: 0 }
+            }
+            productStats[artName].qtySold += piecesSold
+            productStats[artName].revenue += lineRevenue
+            productStats[artName].profit += lineProfit
+
+            if (prod.unit_cost > 0 && (!isScopeFiltered || scopedNameSet.has(artName))) {
+              realizedRevenue += lineRevenue
+              realizedCost += lineCost
+            }
           }
         }
       }
@@ -1047,6 +1059,7 @@ export function StockManager({
 
     return {
       totalHistoricalPurchases,
+      totalCumulativeCa,
       realizedProfit,
       realizedMarginPercent,
       productStats,
@@ -1250,7 +1263,7 @@ export function StockManager({
             )}
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5">
             <div className="rounded-xl border border-[#d6c7a9] bg-[#faf5e8] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
               <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-stone-600">
                 <span className="flex items-center gap-1.5 truncate">
@@ -1317,8 +1330,29 @@ export function StockManager({
               </div>
             </div>
 
+            <div className="rounded-xl border border-teal-300/80 bg-teal-50/90 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+              <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-teal-900/85">
+                <span className="flex items-center gap-1.5 truncate">
+                  <Wallet className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">CA cumulé</span>
+                </span>
+                <span className="text-[11px] text-teal-800/75 whitespace-nowrap hidden 2xl:inline">
+                  {periodFilter === 'all'
+                    ? 'Depuis création'
+                    : periodFilter === 'month'
+                    ? 'Ce mois'
+                    : periodFilter === '7d'
+                    ? '7 jours'
+                    : "Aujourd'hui"}
+                </span>
+              </div>
+              <div className="mt-1 font-mono tabular-nums text-lg font-bold tracking-tight text-teal-950">
+                {formatPrice(stockHistoryMetrics.totalCumulativeCa)}
+              </div>
+            </div>
+
             <div
-              className={`col-span-2 md:col-span-1 rounded-xl border px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)] ${
+              className={`rounded-xl border px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(6,78,59,0.28)] ${
                 stockHistoryMetrics.realizedProfit < 0
                   ? 'border-rose-700 bg-rose-700 text-white'
                   : 'border-[#064e3b] bg-[#064e3b] text-white'
