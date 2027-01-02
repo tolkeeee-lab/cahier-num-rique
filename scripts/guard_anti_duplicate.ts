@@ -267,7 +267,7 @@ assert(
 )
 
 // 9.4 Cohérence Auth/RLS sur toutes les routes API métier multi-tenant
-const publicOrAdminApiExceptions = new Set(['/api/version', '/api/admin', '/api/ai'])
+const publicOrAdminApiExceptions = new Set(['/api/version', '/api/admin', '/api/ai', '/api/auth/accept-invite'])
 const unprotectedTenantRoutes: string[] = []
 for (const route of apiRoutes) {
   const apiPath = '/' + route.replace(/\\/g, '/').replace(/^app\//, '').replace(/\/route\.ts$/, '')

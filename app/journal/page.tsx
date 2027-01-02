@@ -233,6 +233,41 @@ export default function JournalPage() {
       }
 
       if (isConfigured && password) {
+        // Flux dédié et atomique pour les invitations uniques INV-XXXX :
+        // crée/confirme le compte côté serveur, consomme le code et connecte immédiatement
+        // l'employé avec un vrai JWT (zéro blocage "email non confirmé" ni "Authentification requise").
+        if (role === 'employee' && (shopCode || '').trim().toUpperCase().startsWith('INV-')) {
+          const inviteCode = (shopCode || '').trim().toUpperCase()
+          const res = await fetch('/api/auth/accept-invite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              inviteCode,
+              name: cleanName,
+              email: cleanEmail,
+              password,
+            }),
+          })
+
+          const payload = await res.json().catch(() => ({}))
+          if (!res.ok) {
+            throw new Error(payload?.error || "Ce code d'invitation est invalide, expiré ou révoqué.")
+          }
+
+          const { data: signInData, error: signInErr } = await supabaseClient.auth.signInWithPassword({
+            email: cleanEmail,
+            password,
+          })
+          if (signInErr || !signInData?.user) {
+            throw new Error(signInErr?.message || 'Compte activé ! Connectez-vous maintenant avec votre e-mail et votre mot de passe.')
+          }
+
+          localStorage.removeItem('cahier_logged_out_flag')
+          localStorage.setItem('cahier_last_active_user', JSON.stringify(signInData.user))
+          setUser(signInData.user)
+          return
+        }
+
         let signUpUser: any = null
         try {
           const { data, error } = await supabaseClient.auth.signUp({
